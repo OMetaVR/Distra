@@ -16,6 +16,12 @@ export default function Settings() {
                         onValueChange={(v: boolean) => { storage.hideDmTile = v; }}
                     />
                     <TableSwitchRow
+                        label="Hide the Favorites tile"
+                        subLabel="Remove Discord's Favorites from the drawer (it also follows Discord's own Favorites setting)"
+                        value={!!storage.hideFavoritesTile}
+                        onValueChange={(v: boolean) => { storage.hideFavoritesTile = v; }}
+                    />
+                    <TableSwitchRow
                         label="Show server and folder names"
                         subLabel="Print each server&apos;s name under its icon in the drawer"
                         value={!!storage.showGuildNames}

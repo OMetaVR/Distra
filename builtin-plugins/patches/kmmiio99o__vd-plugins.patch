@@ -1,5 +1,5 @@
 diff -ruN a/plugins/Commands/settings/components/Header.tsx b/plugins/Commands/settings/components/Header.tsx
---- a/plugins/Commands/settings/components/Header.tsx	2026-10-19 08:53:06.662344179 -0400
+--- a/plugins/Commands/settings/components/Header.tsx	2026-12-01 14:07:10.309549933 -0500
 +++ b/plugins/Commands/settings/components/Header.tsx	2026-10-14 15:56:24.190619200 -0400
 @@ -280,7 +280,8 @@
                  </RN.Pressable>
@@ -12,7 +12,7 @@ diff -ruN a/plugins/Commands/settings/components/Header.tsx b/plugins/Commands/s
                      </RN.Text>
                      <RN.Text style={[TextStyleSheet["text-md/bold"], { color: resolveSemanticColor(semanticColors["TEXT_MUTED"]) }]}>
 diff -ruN a/plugins/Commands/settings/pages/NekosLifeCategoriesPage.tsx b/plugins/Commands/settings/pages/NekosLifeCategoriesPage.tsx
---- a/plugins/Commands/settings/pages/NekosLifeCategoriesPage.tsx	2026-10-19 08:53:06.662504123 -0400
+--- a/plugins/Commands/settings/pages/NekosLifeCategoriesPage.tsx	2026-12-01 14:07:10.309763059 -0500
 +++ b/plugins/Commands/settings/pages/NekosLifeCategoriesPage.tsx	2026-10-18 21:09:38.296484400 -0400
 @@ -1,4 +1,4 @@
 -import { React, ReactNative as RN } from "@vendetta/metro/common";
@@ -31,7 +31,7 @@ diff -ruN a/plugins/Commands/settings/pages/NekosLifeCategoriesPage.tsx b/plugin
              flexDirection: "row",
              alignItems: "center",
 diff -ruN a/plugins/Commands/sidebar.tsx b/plugins/Commands/sidebar.tsx
---- a/plugins/Commands/sidebar.tsx	2026-10-19 08:53:06.662504123 -0400
+--- a/plugins/Commands/sidebar.tsx	2026-12-01 14:07:10.309763059 -0500
 +++ b/plugins/Commands/sidebar.tsx	2026-10-14 11:14:50.156461300 -0400
 @@ -154,7 +154,7 @@
                      const sections = config.sections;
@@ -52,7 +52,7 @@ diff -ruN a/plugins/Commands/sidebar.tsx b/plugins/Commands/sidebar.tsx
                          ),
                      );
 diff -ruN a/plugins/Moyai/src/index.ts b/plugins/Moyai/src/index.ts
---- a/plugins/Moyai/src/index.ts	2026-10-19 08:53:06.664535994 -0400
+--- a/plugins/Moyai/src/index.ts	2026-12-01 14:07:10.312293874 -0500
 +++ b/plugins/Moyai/src/index.ts	2026-10-14 11:00:26.678652200 -0400
 @@ -6,8 +6,9 @@
  const { DCDSoundManager } = ReactNative.NativeModules;
@@ -66,7 +66,7 @@ diff -ruN a/plugins/Moyai/src/index.ts b/plugins/Moyai/src/index.ts
  let SOUND_DURATION = -1;
  
 diff -ruN a/plugins/multi-scrobbler/src/sidebar.tsx b/plugins/multi-scrobbler/src/sidebar.tsx
---- a/plugins/multi-scrobbler/src/sidebar.tsx	2026-10-19 08:53:06.665560980 -0400
+--- a/plugins/multi-scrobbler/src/sidebar.tsx	2026-12-01 14:07:10.314031848 -0500
 +++ b/plugins/multi-scrobbler/src/sidebar.tsx	2026-10-14 11:14:50.164672300 -0400
 @@ -153,7 +153,7 @@
                      const sections = config.sections;
@@ -423,7 +423,7 @@ diff -ruN a/plugins/ServerDrawer/src/components/Dividers.tsx b/plugins/ServerDra
 +    line: { width: "100%", height: StyleSheet.hairlineWidth * 2, marginVertical: 4, borderRadius: 1 },
 +});
 diff -ruN a/plugins/ServerDrawer/src/components/DmTile.tsx b/plugins/ServerDrawer/src/components/DmTile.tsx
---- a/plugins/ServerDrawer/src/components/DmTile.tsx	2026-10-19 08:53:06.664689668 -0400
+--- a/plugins/ServerDrawer/src/components/DmTile.tsx	2026-12-01 14:07:10.312509679 -0500
 +++ b/plugins/ServerDrawer/src/components/DmTile.tsx	2026-10-18 11:55:20.578801100 -0400
 @@ -1,31 +1,26 @@
  import React from "react";
@@ -547,8 +547,154 @@ diff -ruN a/plugins/ServerDrawer/src/components/DmTile.tsx b/plugins/ServerDrawe
 +    badge: { minWidth: 17, height: 17, borderRadius: 999, backgroundColor: "#ed4245", alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
 +    text: { color: "#fff", fontSize: 10, fontWeight: "700", lineHeight: 17 },
  });
+diff -ruN a/plugins/ServerDrawer/src/components/FavoritesTile.tsx b/plugins/ServerDrawer/src/components/FavoritesTile.tsx
+--- a/plugins/ServerDrawer/src/components/FavoritesTile.tsx	1969-12-31 19:00:00.000000000 -0500
++++ b/plugins/ServerDrawer/src/components/FavoritesTile.tsx	2026-12-01 14:06:32.038977400 -0500
+@@ -0,0 +1,142 @@
++import React from "react";
++import { View, Text, Pressable, Image, StyleSheet } from "react-native";
++import { getAssetIDByName } from "@vendetta/ui/assets";
++import { findByProps, findByStoreName } from "@vendetta/metro";
++
++import { ICON, RADIUS } from "../utils/metrics";
++import { Themes, useTokenColor } from "../utils/theme";
++
++// Discord's Favorites "server" (a virtual guild holding the channels you favourited), which newer
++// Discord versions show under the DMs button in the server rail. Found by file path through Distra's
++// Bunny API, as hideGuildsBar does; Discord versions without Favorites have none of these modules.
++const byPath = (path: string) => (globalThis as any).bunny?.metro?.findByFilePath?.(path, false);
++const Constants = byPath("modules/favorites/FavoritesConstants.tsx");
++const Visibility = byPath("modules/favorites/hooks/useIsFavoritesGuildVisible.tsx");
++const Unreads = byPath("modules/favorites/hooks/useFavoritesGuildUnreads.tsx");
++const ActionSheet = byPath("modules/favorites/native/openFavoritesGuildActionSheet.tsx");
++const FAVORITES_GUILD_ID: string | undefined = Constants?.FAVORITES_GUILD_RECORD?.id ?? Constants?.FAVORITES_RAW_GUILD_ID;
++
++const StarIcon = getAssetIDByName("StarIcon");
++const Haptic = findByProps("triggerHapticFeedback", "HapticFeedbackTypes");
++const Routing = findByProps("transitionToGuild", "transitionTo");
++const Flux = findByProps("useStateFromStores");
++const NavContext = findByProps("getGuildId");
++const FavoriteStore = findByStoreName("FavoriteStore");
++
++const EMPTY_CHANNELS = {};
++
++/** Whether Discord has Favorites and shows it (Discord's own Appearance setting can hide it). */
++export function useFavoritesVisible(): boolean {
++    if (!FAVORITES_GUILD_ID || typeof Visibility?.default !== "function") return false;
++    try {
++        return !!Visibility.default();
++    } catch {
++        return false;
++    }
++}
++
++function useFavoritesBadge(): { badge: number; unread: boolean } {
++    const channels = FavoriteStore
++        ? Flux?.useStateFromStores?.([FavoriteStore], () => FavoriteStore.getFavoriteChannels?.()) ?? EMPTY_CHANNELS
++        : EMPTY_CHANNELS;
++    if (typeof Unreads?.default !== "function") return { badge: 0, unread: false };
++    try {
++        const result = Unreads.default(channels);
++        return { badge: result?.badge ?? 0, unread: !!result?.unread };
++    } catch {
++        return { badge: 0, unread: false };
++    }
++}
++
++function openFavorites() {
++    Haptic?.triggerHapticFeedback?.(Haptic.HapticFeedbackTypes.SOFT);
++    Routing?.transitionToGuild?.(FAVORITES_GUILD_ID, null);
++}
++
++function openFavoritesMenu() {
++    if (typeof ActionSheet?.default !== "function") return;
++    Haptic?.triggerHapticFeedback?.(Haptic.HapticFeedbackTypes.IMPACT_MEDIUM);
++    ActionSheet.default();
++}
++
++export default function FavoritesTile() {
++    const selected = Flux?.useStateFromStores?.([NavContext], () => NavContext?.getGuildId?.() === FAVORITES_GUILD_ID) ?? false;
++    const { badge, unread } = useFavoritesBadge();
++    const bg = useTokenColor(selected ? Themes?.colors?.BACKGROUND_BRAND : Themes?.colors?.MOBILE_GUILDBAR_ICON_BACKGROUND_DEFAULT);
++    const tint = useTokenColor(selected ? Themes?.colors?.WHITE : Themes?.colors?.MOBILE_GUILDBAR_ICON_DEFAULT);
++
++    return (
++        <Pressable
++            onPress={openFavorites}
++            onLongPress={openFavoritesMenu}
++            style={st.outer}
++            accessibilityRole="button"
++            accessibilityLabel="Favorites"
++        >
++            <View style={[st.icon, { backgroundColor: bg }]}>
++                <Image source={StarIcon} style={{ width: 24, height: 24, tintColor: tint }} />
++            </View>
++            {badge > 0 ? (
++                <View style={bd.outline}>
++                    <View style={bd.badge}>
++                        <Text style={bd.text}>{badge > 99 ? "99+" : String(badge)}</Text>
++                    </View>
++                </View>
++            ) : unread ? (
++                <View style={bd.dotOutline}>
++                    <View style={bd.dot} />
++                </View>
++            ) : null}
++        </Pressable>
++    );
++}
++
++const st = StyleSheet.create({
++    outer: { width: ICON, height: ICON },
++    icon: { width: ICON, height: ICON, borderRadius: RADIUS, alignItems: "center", justifyContent: "center" },
++});
++
++const bd = StyleSheet.create({
++    outline: {
++        position: "absolute",
++        bottom: -3,
++        right: -3,
++        padding: 2,
++        borderRadius: 999,
++        backgroundColor: "#1a1a2e",
++        alignItems: "center",
++        justifyContent: "center",
++    },
++    badge: {
++        minWidth: 19,
++        height: 19,
++        borderRadius: 999,
++        backgroundColor: "#ed4245",
++        alignItems: "center",
++        justifyContent: "center",
++        paddingHorizontal: 5,
++    },
++    text: {
++        color: "#fff",
++        fontSize: 10,
++        fontWeight: "700",
++        lineHeight: 19,
++    },
++    dotOutline: {
++        position: "absolute",
++        bottom: -2,
++        right: -2,
++        width: 14,
++        height: 14,
++        borderRadius: 7,
++        backgroundColor: "#1a1a2e",
++        alignItems: "center",
++        justifyContent: "center",
++    },
++    dot: {
++        width: 10,
++        height: 10,
++        borderRadius: 5,
++        backgroundColor: "#ed4245",
++    },
++});
 diff -ruN a/plugins/ServerDrawer/src/components/FolderItem.tsx b/plugins/ServerDrawer/src/components/FolderItem.tsx
---- a/plugins/ServerDrawer/src/components/FolderItem.tsx	2026-10-19 08:53:06.664689668 -0400
+--- a/plugins/ServerDrawer/src/components/FolderItem.tsx	2026-12-01 14:07:10.312509679 -0500
 +++ b/plugins/ServerDrawer/src/components/FolderItem.tsx	2026-10-18 21:32:24.072540700 -0400
 @@ -1,27 +1,31 @@
  import React from "react";
@@ -748,7 +894,7 @@ diff -ruN a/plugins/ServerDrawer/src/components/FolderItem.tsx b/plugins/ServerD
          justifyContent: "center",
      },
 diff -ruN a/plugins/ServerDrawer/src/components/GuildIcon.tsx b/plugins/ServerDrawer/src/components/GuildIcon.tsx
---- a/plugins/ServerDrawer/src/components/GuildIcon.tsx	2026-10-19 08:53:06.664689668 -0400
+--- a/plugins/ServerDrawer/src/components/GuildIcon.tsx	2026-12-01 14:07:10.312509679 -0500
 +++ b/plugins/ServerDrawer/src/components/GuildIcon.tsx	2026-10-14 18:31:36.836335600 -0400
 @@ -5,14 +5,14 @@
  const GuildStore = findByStoreName("GuildStore");
@@ -769,7 +915,7 @@ diff -ruN a/plugins/ServerDrawer/src/components/GuildIcon.tsx b/plugins/ServerDr
              />
          );
 diff -ruN a/plugins/ServerDrawer/src/components/GuildItem.tsx b/plugins/ServerDrawer/src/components/GuildItem.tsx
---- a/plugins/ServerDrawer/src/components/GuildItem.tsx	2026-10-19 08:53:06.664689668 -0400
+--- a/plugins/ServerDrawer/src/components/GuildItem.tsx	2026-12-01 14:07:10.312509679 -0500
 +++ b/plugins/ServerDrawer/src/components/GuildItem.tsx	2026-10-14 18:28:29.198806300 -0400
 @@ -4,8 +4,9 @@
  import { GuildNode } from "../utils/theme";
@@ -890,21 +1036,22 @@ diff -ruN a/plugins/ServerDrawer/src/components/SelectionRing.tsx b/plugins/Serv
 +    ring: { position: "absolute", top: 0, left: 0, width: ICON, height: ICON, borderRadius: RADIUS, borderWidth: 2 },
 +});
 diff -ruN a/plugins/ServerDrawer/src/components/ServerDrawerSheet.tsx b/plugins/ServerDrawer/src/components/ServerDrawerSheet.tsx
---- a/plugins/ServerDrawer/src/components/ServerDrawerSheet.tsx	2026-10-19 08:53:06.664689668 -0400
-+++ b/plugins/ServerDrawer/src/components/ServerDrawerSheet.tsx	2026-10-18 19:41:12.415956300 -0400
-@@ -7,7 +7,10 @@
+--- a/plugins/ServerDrawer/src/components/ServerDrawerSheet.tsx	2026-12-01 14:07:10.312509679 -0500
++++ b/plugins/ServerDrawer/src/components/ServerDrawerSheet.tsx	2026-12-01 14:02:07.744273000 -0500
+@@ -7,7 +7,11 @@
  import { getGestureContext } from "../utils/gestureContext";
  import GuildItem from "./GuildItem";
  import FolderItem from "./FolderItem";
 -import DmTile from "./DmTile";
 +import DmTile, { UnreadDmTile, useUnreadDms } from "./DmTile";
++import FavoritesTile, { useFavoritesVisible } from "./FavoritesTile";
 +import Divider, { DividerKind } from "./Dividers";
 +import ReadAllTile from "./ReadAllTile";
 +import { useDockMode } from "../utils/dockMode";
  
  const Flux = findByProps("useStateFromStores");
  const SortedGuildStore = findByStoreName("SortedGuildStore");
-@@ -61,9 +64,7 @@
+@@ -61,9 +65,7 @@
      );
  }
  
@@ -915,7 +1062,7 @@ diff -ruN a/plugins/ServerDrawer/src/components/ServerDrawerSheet.tsx b/plugins/
  
  const FallbackGestureContext = React.createContext(null);
  
-@@ -89,7 +90,7 @@
+@@ -89,7 +91,7 @@
      );
  }
  
@@ -924,7 +1071,7 @@ diff -ruN a/plugins/ServerDrawer/src/components/ServerDrawerSheet.tsx b/plugins/
      useProxy(storage);
  
      const pick = React.useCallback((id: string) => {
-@@ -113,12 +114,6 @@
+@@ -113,12 +115,6 @@
      const ctx = React.useContext(gestureCtx ?? FallbackGestureContext) as any;
      const minH = ctx?.minExpandedContentHeight;
  
@@ -937,7 +1084,7 @@ diff -ruN a/plugins/ServerDrawer/src/components/ServerDrawerSheet.tsx b/plugins/
      const extCtx = ExternalContext ? React.useContext(ExternalContext) as any : null;
      const setMode = extCtx?.setRestingQuestDockMode;
  
-@@ -170,28 +165,65 @@
+@@ -170,28 +166,68 @@
          return () => sub.remove();
      }, [setMode, specs]);
  
@@ -961,11 +1108,14 @@ diff -ruN a/plugins/ServerDrawer/src/components/ServerDrawerSheet.tsx b/plugins/
 +    // short line in the row, and a line (or, with the separator setting off, a gap) in the grid.
 +    const groupEnd: DividerKind = row ? "vertical" : "line";
 +    const folderEnd: DividerKind = row ? "vertical" : separator ? "line" : "spacer";
-+    const hasDmGroup = !storage.hideDmTile || unreadDms.length > 0;
++    const favoritesVisible = useFavoritesVisible();
++    const showFavorites = favoritesVisible && !storage.hideFavoritesTile;
++    const hasDmGroup = !storage.hideDmTile || showFavorites || unreadDms.length > 0;
 +    const tiles = (
 +        <>
 +            <ReadAllTile />
 +            {!storage.hideDmTile && <DmTile />}
++            {showFavorites && <FavoritesTile />}
 +            {unreadDms.map((id) => <UnreadDmTile key={id} channelId={id} />)}
 +            {hasDmGroup && <Divider kind={groupEnd} />}
 +            {nodes.map((node) =>
@@ -1023,7 +1173,7 @@ diff -ruN a/plugins/ServerDrawer/src/components/ServerDrawerSheet.tsx b/plugins/
      );
  }
  
-@@ -201,16 +233,29 @@
+@@ -201,16 +237,29 @@
          justifyContent: "flex-start",
          alignItems: "flex-start",
      },
@@ -1055,7 +1205,7 @@ diff -ruN a/plugins/ServerDrawer/src/components/ServerDrawerSheet.tsx b/plugins/
          backgroundColor: createJoinBg,
          alignItems: "center",
          justifyContent: "center",
-@@ -218,7 +263,7 @@
+@@ -218,7 +267,7 @@
      discoveryTile: {
          width: ICON,
          height: ICON,
@@ -1065,8 +1215,8 @@ diff -ruN a/plugins/ServerDrawer/src/components/ServerDrawerSheet.tsx b/plugins/
          justifyContent: "center",
      },
 diff -ruN a/plugins/ServerDrawer/src/index.tsx b/plugins/ServerDrawer/src/index.tsx
---- a/plugins/ServerDrawer/src/index.tsx	2026-10-19 08:53:06.664689668 -0400
-+++ b/plugins/ServerDrawer/src/index.tsx	2026-10-14 18:31:43.193941300 -0400
+--- a/plugins/ServerDrawer/src/index.tsx	2026-12-01 14:07:10.312509679 -0500
++++ b/plugins/ServerDrawer/src/index.tsx	2026-12-01 14:02:07.745555000 -0500
 @@ -3,7 +3,7 @@
  import { patchMobileQuestDock } from "./patches/mobileQuestDock";
  import { patchQuestEligibility } from "./patches/questEligibility";
@@ -1076,15 +1226,17 @@ diff -ruN a/plugins/ServerDrawer/src/index.tsx b/plugins/ServerDrawer/src/index.
  import { patchHideGuildsBar, isHidingComplete } from "./patches/hideGuildsBar";
  import { patchTransparentBackground } from "./patches/transparentBackground";
  import { patchCreateElement } from "./patches/createElementIntercept";
-@@ -17,6 +17,7 @@
+@@ -16,7 +16,9 @@
+ export default {
      onLoad() {
          storage.hideDmTile ??= false;
++        storage.hideFavoritesTile ??= false;
          storage.showGuildNames ??= false;
 +        storage.hideOnScroll ??= false;
  
          console.log(TAG, "onLoad");
  
-@@ -31,7 +32,7 @@
+@@ -31,7 +33,7 @@
          if (patchQuestEligibility(cleanups)) patched++;
          if (patchDockAssetPrefetch(cleanups)) patched++;
          if (patchExpanded(cleanups)) patched++;
@@ -1094,7 +1246,7 @@ diff -ruN a/plugins/ServerDrawer/src/index.tsx b/plugins/ServerDrawer/src/index.
          if (patchEmpty("QuestDockUnenrolledHeader", cleanups)) patched++;
          if (patchEmpty("QuestDockEnrolledBody", cleanups)) patched++;
 diff -ruN a/plugins/ServerDrawer/src/patches/contentPatch.tsx b/plugins/ServerDrawer/src/patches/contentPatch.tsx
---- a/plugins/ServerDrawer/src/patches/contentPatch.tsx	2026-10-19 08:53:06.664689668 -0400
+--- a/plugins/ServerDrawer/src/patches/contentPatch.tsx	2026-12-01 14:07:10.312509679 -0500
 +++ b/plugins/ServerDrawer/src/patches/contentPatch.tsx	2026-10-18 19:41:12.415312000 -0400
 @@ -1,6 +1,8 @@
  import { find } from "@vendetta/metro";
@@ -1181,7 +1333,7 @@ diff -ruN a/plugins/ServerDrawer/src/patches/contentPatch.tsx b/plugins/ServerDr
 +    return true;
 +}
 diff -ruN a/plugins/ServerDrawer/src/patches/createElementIntercept.ts b/plugins/ServerDrawer/src/patches/createElementIntercept.ts
---- a/plugins/ServerDrawer/src/patches/createElementIntercept.ts	2026-10-19 08:53:06.664943304 -0400
+--- a/plugins/ServerDrawer/src/patches/createElementIntercept.ts	2026-12-01 14:07:10.312911850 -0500
 +++ b/plugins/ServerDrawer/src/patches/createElementIntercept.ts	2026-10-16 10:59:33.392232200 -0400
 @@ -299,30 +299,20 @@
          return added;
@@ -1226,7 +1378,7 @@ diff -ruN a/plugins/ServerDrawer/src/patches/createElementIntercept.ts b/plugins
          isPatched = false;
          intercepts.clear();
 diff -ruN a/plugins/ServerDrawer/src/patches/hideGuildsBar.tsx b/plugins/ServerDrawer/src/patches/hideGuildsBar.tsx
---- a/plugins/ServerDrawer/src/patches/hideGuildsBar.tsx	2026-10-19 08:53:06.664943304 -0400
+--- a/plugins/ServerDrawer/src/patches/hideGuildsBar.tsx	2026-12-01 14:07:10.312911850 -0500
 +++ b/plugins/ServerDrawer/src/patches/hideGuildsBar.tsx	2026-10-19 08:02:46.186190200 -0400
 @@ -1,10 +1,11 @@
  import React from "react";
@@ -1349,7 +1501,7 @@ diff -ruN a/plugins/ServerDrawer/src/patches/hideGuildsBar.tsx b/plugins/ServerD
  
      // 2+3. Persistent module mutation.
 diff -ruN a/plugins/ServerDrawer/src/patches/transparentBackground.ts b/plugins/ServerDrawer/src/patches/transparentBackground.ts
---- a/plugins/ServerDrawer/src/patches/transparentBackground.ts	2026-10-19 08:53:06.664943304 -0400
+--- a/plugins/ServerDrawer/src/patches/transparentBackground.ts	2026-12-01 14:07:10.312911850 -0500
 +++ b/plugins/ServerDrawer/src/patches/transparentBackground.ts	2026-10-16 10:59:33.391632800 -0400
 @@ -6,18 +6,35 @@
  // useAnimatedStyle - no component reference to intercept, so match on the computed style instead.
@@ -1393,9 +1545,21 @@ diff -ruN a/plugins/ServerDrawer/src/patches/transparentBackground.ts b/plugins/
          }
      }
 diff -ruN a/plugins/ServerDrawer/src/ui/Settings.tsx b/plugins/ServerDrawer/src/ui/Settings.tsx
---- a/plugins/ServerDrawer/src/ui/Settings.tsx	2026-10-19 08:53:06.664943304 -0400
-+++ b/plugins/ServerDrawer/src/ui/Settings.tsx	2026-10-18 11:55:20.580075200 -0400
-@@ -22,6 +22,34 @@
+--- a/plugins/ServerDrawer/src/ui/Settings.tsx	2026-12-01 14:07:10.312911850 -0500
++++ b/plugins/ServerDrawer/src/ui/Settings.tsx	2026-12-01 14:06:32.785113900 -0500
+@@ -16,12 +16,46 @@
+                         onValueChange={(v: boolean) => { storage.hideDmTile = v; }}
+                     />
+                     <TableSwitchRow
++                        label="Hide the Favorites tile"
++                        subLabel="Remove Discord's Favorites from the drawer (it also follows Discord's own Favorites setting)"
++                        value={!!storage.hideFavoritesTile}
++                        onValueChange={(v: boolean) => { storage.hideFavoritesTile = v; }}
++                    />
++                    <TableSwitchRow
+                         label="Show server and folder names"
+                         subLabel="Print each server&apos;s name under its icon in the drawer"
+                         value={!!storage.showGuildNames}
                          onValueChange={(v: boolean) => { storage.showGuildNames = v; }}
                      />
                  </TableRowGroup>
@@ -1505,7 +1669,7 @@ diff -ruN a/plugins/ServerDrawer/src/utils/metrics.ts b/plugins/ServerDrawer/src
 +export const MINI = Math.round(ICON / 3);
 +export const TOP_PAD = 11;
 diff -ruN a/plugins/ServerDrawer/src/utils/theme.ts b/plugins/ServerDrawer/src/utils/theme.ts
---- a/plugins/ServerDrawer/src/utils/theme.ts	2026-10-19 08:53:06.665267082 -0400
+--- a/plugins/ServerDrawer/src/utils/theme.ts	2026-12-01 14:07:10.313541796 -0500
 +++ b/plugins/ServerDrawer/src/utils/theme.ts	2026-10-14 18:27:55.774836300 -0400
 @@ -31,3 +31,25 @@
      expanded?: boolean;

@@ -16,6 +16,7 @@ const cleanups: (() => void)[] = [];
 export default {
     onLoad() {
         storage.hideDmTile ??= false;
+        storage.hideFavoritesTile ??= false;
         storage.showGuildNames ??= false;
         storage.hideOnScroll ??= false;
 

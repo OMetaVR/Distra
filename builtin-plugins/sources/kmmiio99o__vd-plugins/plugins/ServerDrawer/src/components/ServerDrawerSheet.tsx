@@ -8,6 +8,7 @@ import { getGestureContext } from "../utils/gestureContext";
 import GuildItem from "./GuildItem";
 import FolderItem from "./FolderItem";
 import DmTile, { UnreadDmTile, useUnreadDms } from "./DmTile";
+import FavoritesTile, { useFavoritesVisible } from "./FavoritesTile";
 import Divider, { DividerKind } from "./Dividers";
 import ReadAllTile from "./ReadAllTile";
 import { useDockMode } from "../utils/dockMode";
@@ -180,11 +181,14 @@ export default function ServerDrawerSheet({ gestureContext, variant = "grid" }: 
     // short line in the row, and a line (or, with the separator setting off, a gap) in the grid.
     const groupEnd: DividerKind = row ? "vertical" : "line";
     const folderEnd: DividerKind = row ? "vertical" : separator ? "line" : "spacer";
-    const hasDmGroup = !storage.hideDmTile || unreadDms.length > 0;
+    const favoritesVisible = useFavoritesVisible();
+    const showFavorites = favoritesVisible && !storage.hideFavoritesTile;
+    const hasDmGroup = !storage.hideDmTile || showFavorites || unreadDms.length > 0;
     const tiles = (
         <>
             <ReadAllTile />
             {!storage.hideDmTile && <DmTile />}
+            {showFavorites && <FavoritesTile />}
             {unreadDms.map((id) => <UnreadDmTile key={id} channelId={id} />)}
             {hasDmGroup && <Divider kind={groupEnd} />}
             {nodes.map((node) =>
