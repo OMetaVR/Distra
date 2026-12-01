@@ -1,0 +1,23 @@
+name: Feature or plugin request
+description: Suggest a feature, or a plugin to port from another client mod.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you'd like
+      description: What it should do, and why it'd be useful on mobile.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Existing plugin
+      description: If it's a port, a link to the original (Vencord, Equicord, Bunny, ...).
+      placeholder: https://github.com/Equicord/Equicord/tree/main/src/equicordplugins/...
+  - type: checkboxes
+    attributes:
+      label: Before you request
+      options:
+        - label: I checked the Plugin Library in Settings > Distra, and this isn't already there.
+          required: true

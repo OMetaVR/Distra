@@ -1,0 +1,101 @@
+name: Bug report
+description: Something in Distra or one of its plugins doesn't work.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The details below are what's needed to reproduce the problem; reports without them usually can't be fixed.
+  - type: checkboxes
+    attributes:
+      label: Before you report
+      options:
+        - label: I'm on the latest Distra release.
+          required: true
+        - label: I searched existing issues and this isn't one of them.
+          required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What went wrong, and what you expected instead.
+      placeholder: "Example: My Rich Presence doesn't show after restarting the app until I save its settings again."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The exact steps that make it happen.
+      placeholder: |
+        1. Enable Rich Presence
+        2. Close Discord and reopen it
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: plugin
+    attributes:
+      label: Plugin
+      description: Which plugin is involved, if any. Leave empty if it's Distra itself.
+      placeholder: Rich Presence
+  - type: dropdown
+    id: safe-mode
+    attributes:
+      label: Does it happen in Safe Mode?
+      description: Settings > Distra > Safe Mode starts Discord without plugins. This tells whether a plugin is involved.
+      options:
+        - "Yes"
+        - "No"
+        - I didn't try
+    validations:
+      required: true
+  - type: input
+    id: distra-version
+    attributes:
+      label: Distra version
+      description: Shown next to Distra in Discord's settings.
+      placeholder: "0.1.3"
+    validations:
+      required: true
+  - type: input
+    id: discord-version
+    attributes:
+      label: Discord version
+      description: Shown at the bottom of Discord's settings.
+      placeholder: "354.0 (123054)"
+    validations:
+      required: true
+  - type: input
+    id: ios-version
+    attributes:
+      label: iOS version and device
+      placeholder: iOS 18.1, iPhone 15
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How Distra is installed
+      options:
+        - Distra.ipa, sideloaded (AltStore, SideStore, Sideloadly…)
+        - Distra.ipa with TrollStore
+        - Distra.dylib injected myself
+        - LiveContainer
+        - Jailbreak (rootful .deb)
+        - Jailbreak (rootless .deb)
+    validations:
+      required: true
+  - type: input
+    id: signer
+    attributes:
+      label: Sideloading app
+      description: If you sideloaded, which app signed it.
+      placeholder: SideStore
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and screenshots
+      description: |
+        Screenshots or a screen recording help a lot. For logs, open the tweak log with a three-finger long press anywhere in Discord (or Settings > Distra > Developer > Tweak logs), tap Copy and paste it here. Remove anything private first.
+      render: text

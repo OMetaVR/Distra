@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Latest release
+    url: https://github.com/OMetaVR/Distra/releases/latest
+    about: Check you're on the newest Distra before reporting; your bug may already be fixed.
