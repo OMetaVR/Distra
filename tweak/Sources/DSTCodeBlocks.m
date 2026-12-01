@@ -27,15 +27,18 @@ static NSString *const DSTHighlightKey = @"distraHighlight";
 static NSString *const DSTFramesKey = @"DSTCodeBlockFrames";
 static NSString *const DSTBlockBorderKey = @"YYTextBlockBorder";
 static NSString *const DSTBackgroundBorderKey = @"YYTextBackgroundBorder";
+static NSString *const DSTHeaderAttrKey = @"DSTCodeBlockHeader";
 
 typedef NSAttributedString *(*DSTContentIMP)(id, SEL, id, id, id);
 typedef NSAttributedString *(*DSTCodeBlockIMP)(id, SEL, NSString *, BOOL, NSDictionary *);
 typedef NSAttributedString *(*DSTMakeIMP)(id, SEL, id, id);
+typedef void (*DSTLayoutDrawIMP)(id, SEL, CGContextRef, CGSize, CGPoint, UIView *, CALayer *, id, BOOL (^)(void));
 
 static DSTContentIMP gContent;
 static DSTCodeBlockIMP gCodeBlock;
 static DSTMakeIMP gMake;
-static NSUInteger gColored, gHeaders, gFailures;
+static DSTLayoutDrawIMP gLayoutDraw;
+static NSUInteger gColored, gHeaders, gHeaderDraws, gFailures;
 
 #pragma mark - Helpers
 
@@ -169,16 +172,30 @@ static void DSTApplySpans(NSMutableAttributedString *text, NSRange codeRange, NS
 }
 
 /**
- * Puts `label` on its own line at the top of the block. Out of quotes the box reaches 4pt past its
- * text (negative insets), so the label gets its own box in a slightly different shade, spaced so
- * that the code's box overlaps the strip's lower edge: a header strip attached to the box, with
- * the code box's top border as the separator. In quotes (no overhang) it stays in the same box.
+ * Puts `label` on its own line at the top of the block, inside the same YYTextBlockBorder so the
+ * outer box stays one continuous rounded rectangle with no double border or overlap. Out of quotes,
+ * tagging the header run with DSTHeaderAttrKey lets DSTLayoutDrawHook paint a subtle top-rounded
+ * header tint and hairline separator clipped neatly inside the unified box.
  */
 static NSDictionary *gLastHeader;
 
 static UIColor *DSTFillOf(id border) {
     id fill = DSTSend(border, NSSelectorFromString(@"fillColor"));
     return [fill isKindOfClass:UIColor.class] ? fill : nil;
+}
+
+static UIColor *DSTStrokeColorOf(id border) {
+    id stroke = DSTSend(border, NSSelectorFromString(@"strokeColor"));
+    return [stroke isKindOfClass:UIColor.class] ? stroke : nil;
+}
+
+static CGFloat DSTFloatOf(id target, SEL selector, CGFloat fallback) {
+    return [target respondsToSelector:selector] ? ((CGFloat (*)(id, SEL))objc_msgSend)(target, selector) : fallback;
+}
+
+static UIEdgeInsets DSTInsetsOf(id target) {
+    SEL selector = @selector(insets);
+    return [target respondsToSelector:selector] ? ((UIEdgeInsets (*)(id, SEL))objc_msgSend)(target, selector) : UIEdgeInsetsZero;
 }
 
 static CGFloat DSTAlphaOf(UIColor *color) {
@@ -207,23 +224,15 @@ static void DSTInsertHeader(NSMutableAttributedString *text, NSString *label) {
     NSMutableParagraphStyle *style = [base mutableCopy];
     id border = attributes[DSTBlockBorderKey];
     id lineBackground = attributes[DSTBackgroundBorderKey];
-    // The box's colour is either the block border's fill or a background drawn behind each line.
     UIColor *blockFill = DSTFillOf(border), *lineFill = DSTFillOf(lineBackground);
-    UIColor *boxFill = DSTAlphaOf(blockFill) > 0.01 ? blockFill : DSTAlphaOf(lineFill) > 0.01 ? lineFill : nil;
-    UIEdgeInsets insets = UIEdgeInsetsZero;
-    if ([border respondsToSelector:@selector(insets)]) insets = ((UIEdgeInsets (*)(id, SEL))objc_msgSend)(border, @selector(insets));
-    SEL setFill = NSSelectorFromString(@"setFillColor:");
-    BOOL strip = border && boxFill && insets.top < 0 && [border conformsToProtocol:@protocol(NSCopying)] && [border respondsToSelector:setFill];
+    UIEdgeInsets insets = DSTInsetsOf(border);
+    // Keep the exact same YYTextBlockBorder object so YYText merges the header and code into one box.
+    BOOL strip = border && insets.top < 0 && gLayoutDraw != NULL;
     if (strip) {
-        // Its own solid box in a slightly lighter shade, overlapped by the code's box.
-        id header = [border copy];
-        UIColor *tint = DSTThemeColor(@"textDefault") ?: muted;
-        ((void (*)(id, SEL, UIColor *))objc_msgSend)(header, setFill, DSTBlend(DSTOpaque(boxFill), tint, 0.06));
-        attributes[DSTBlockBorderKey] = header;
+        attributes[DSTHeaderAttrKey] = @YES;
         [attributes removeObjectForKey:DSTBackgroundBorderKey];
-        style.paragraphSpacing = -insets.top;
+        style.paragraphSpacing = MAX(10.0, (-insets.top) * 2.0 + 2.0);
     } else {
-        // Same box as the code (keeps the line background, if that's what draws the box).
         style.paragraphSpacing = 4;
     }
     style.paragraphSpacingBefore = 0;
@@ -241,6 +250,128 @@ static void DSTInsertHeader(NSMutableAttributedString *text, NSString *label) {
     NSAttributedString *header = [[NSAttributedString alloc] initWithString:[label stringByAppendingString:@"\n"] attributes:attributes];
     [text insertAttributedString:header atIndex:0];
     gHeaders++;
+}
+
+#pragma mark - Unified header strip drawing
+
+static CGFloat DSTPixelRound(CGFloat value, CGFloat scale) {
+    return round(value * scale) / scale;
+}
+
+static void DSTDrawHeaderOverlays(id layout, CGContextRef context, CGPoint point, BOOL (^cancel)(void)) {
+    if (!context) return;
+    NSAttributedString *text = DSTSend(layout, NSSelectorFromString(@"text"));
+    NSArray *lines = DSTSend(layout, NSSelectorFromString(@"lines"));
+    id container = DSTSend(layout, NSSelectorFromString(@"container"));
+    if (![text isKindOfClass:NSAttributedString.class] || !text.length || ![lines isKindOfClass:NSArray.class] || !lines.count || !container) return;
+
+    SEL verticalSel = NSSelectorFromString(@"isVerticalForm");
+    if ([container respondsToSelector:verticalSel] && ((BOOL (*)(id, SEL))objc_msgSend)(container, verticalSel)) return;
+
+    SEL sizeSel = NSSelectorFromString(@"size");
+    if (![container respondsToSelector:sizeSel]) return;
+    CGSize containerSize = ((CGSize (*)(id, SEL))objc_msgSend)(container, sizeSel);
+    UIEdgeInsets containerInsets = DSTInsetsOf(container);
+    CGFloat scale = UIScreen.mainScreen.scale ?: 2.0;
+    SEL rangeSel = NSSelectorFromString(@"range");
+    SEL boundsSel = NSSelectorFromString(@"bounds");
+
+    BOOL saved = NO;
+    for (NSUInteger i = 0; i < lines.count; i++) {
+        if (cancel && cancel()) break;
+        id line = lines[i];
+        if (![line respondsToSelector:rangeSel] || ![line respondsToSelector:boundsSel]) continue;
+        NSRange range = ((NSRange (*)(id, SEL))objc_msgSend)(line, rangeSel);
+        if (range.location >= text.length || ![text attribute:DSTHeaderAttrKey atIndex:range.location effectiveRange:NULL]) continue;
+
+        id border = [text attribute:DSTBlockBorderKey atIndex:range.location effectiveRange:NULL];
+        if (!border) continue;
+
+        // Group wrapped header lines if a label ever spans more than one line.
+        CGRect headerBounds = ((CGRect (*)(id, SEL))objc_msgSend)(line, boundsSel);
+        while (i + 1 < lines.count) {
+            id nextLine = lines[i + 1];
+            if (![nextLine respondsToSelector:rangeSel] || ![nextLine respondsToSelector:boundsSel]) break;
+            NSRange nextRange = ((NSRange (*)(id, SEL))objc_msgSend)(nextLine, rangeSel);
+            if (nextRange.location >= text.length || ![text attribute:DSTHeaderAttrKey atIndex:nextRange.location effectiveRange:NULL]) break;
+            if (![[text attribute:DSTBlockBorderKey atIndex:nextRange.location effectiveRange:NULL] isEqual:border]) break;
+            headerBounds = CGRectUnion(headerBounds, ((CGRect (*)(id, SEL))objc_msgSend)(nextLine, boundsSel));
+            i++;
+        }
+
+        // Match YYTextDrawBlockBorder / YYTextDrawBorderRects geometry so the strip aligns pixel-for-pixel.
+        UIEdgeInsets borderInsets = DSTInsetsOf(border);
+        CGFloat cornerRadius = DSTFloatOf(border, NSSelectorFromString(@"cornerRadius"), 0);
+        CGFloat strokeWidth = DSTFloatOf(border, NSSelectorFromString(@"strokeWidth"), 0);
+        UIColor *strokeColor = DSTStrokeColorOf(border);
+
+        CGRect blockLineRect = CGRectMake(
+            containerInsets.left,
+            headerBounds.origin.y,
+            containerSize.width - containerInsets.left - containerInsets.right,
+            headerBounds.size.height
+        );
+        CGRect insetRect = UIEdgeInsetsInsetRect(blockLineRect, borderInsets);
+        CGFloat x1 = DSTPixelRound(CGRectGetMinX(insetRect), scale);
+        CGFloat y1 = DSTPixelRound(CGRectGetMinY(insetRect), scale);
+        CGFloat x2 = DSTPixelRound(CGRectGetMaxX(insetRect), scale);
+
+        CGFloat headerBottom = CGRectGetMaxY(headerBounds);
+        CGFloat dividerY = headerBottom + 4.0;
+        if (i + 1 < lines.count) {
+            id codeLine = lines[i + 1];
+            if ([codeLine respondsToSelector:rangeSel] && [codeLine respondsToSelector:boundsSel]) {
+                NSRange codeRange = ((NSRange (*)(id, SEL))objc_msgSend)(codeLine, rangeSel);
+                if (codeRange.location < text.length && [[text attribute:DSTBlockBorderKey atIndex:codeRange.location effectiveRange:NULL] isEqual:border]) {
+                    CGRect codeBounds = ((CGRect (*)(id, SEL))objc_msgSend)(codeLine, boundsSel);
+                    dividerY = (headerBottom + codeBounds.origin.y) * 0.5;
+                }
+            }
+        }
+        CGFloat y2 = DSTPixelRound(dividerY, scale);
+        if (x2 <= x1 || y2 <= y1) continue;
+
+        if (!saved) {
+            CGContextSaveGState(context);
+            CGContextTranslateCTM(context, point.x, point.y);
+            saved = YES;
+        }
+
+        // Subtle top-rounded header tint inside the existing box.
+        CGRect stripRect = CGRectMake(x1, y1, x2 - x1, y2 - y1);
+        UIBezierPath *stripPath = [UIBezierPath bezierPathWithRoundedRect:stripRect
+                                                        byRoundingCorners:(UIRectCornerTopLeft | UIRectCornerTopRight)
+                                                              cornerRadii:CGSizeMake(cornerRadius, cornerRadius)];
+        UIColor *tint = [(DSTThemeColor(@"textDefault") ?: UIColor.whiteColor) colorWithAlphaComponent:0.05];
+        CGContextSetFillColorWithColor(context, tint.CGColor);
+        CGContextAddPath(context, stripPath.CGPath);
+        CGContextFillPath(context);
+
+        // Crisp full-width hairline separator matching the outer box border.
+        CGFloat lineWidth = strokeWidth > 0 ? strokeWidth : (1.0 / scale);
+        UIColor *dividerColor = (strokeColor && DSTAlphaOf(strokeColor) > 0.01)
+            ? strokeColor
+            : [(DSTThemeColor(@"textMuted") ?: UIColor.separatorColor) colorWithAlphaComponent:0.25];
+        CGFloat lineY = y2 - lineWidth * 0.5;
+        CGContextSetStrokeColorWithColor(context, dividerColor.CGColor);
+        CGContextSetLineWidth(context, lineWidth);
+        CGContextBeginPath(context);
+        CGContextMoveToPoint(context, x1, lineY);
+        CGContextAddLineToPoint(context, x2, lineY);
+        CGContextStrokePath(context);
+        gHeaderDraws++;
+    }
+
+    if (saved) CGContextRestoreGState(context);
+}
+
+static void DSTLayoutDrawHook(id self, SEL _cmd, CGContextRef context, CGSize size, CGPoint point, UIView *view, CALayer *layer, id debug, BOOL (^cancel)(void)) {
+    gLayoutDraw(self, _cmd, context, size, point, view, layer, debug, cancel);
+    @try {
+        DSTDrawHeaderOverlays(self, context, point, cancel);
+    } @catch (NSException *exception) {
+        if (gFailures++ < 5) DSTLogNative(@"Code block header draw failed: %@: %@", exception.name, exception.reason);
+    }
 }
 
 #pragma mark - YYText message text
@@ -364,10 +495,19 @@ void DSTCodeBlocksInstall(void) {
                 gCodeBlock = (DSTCodeBlockIMP)method_setImplementation(codeBlock, (IMP)DSTCodeBlockHook);
             }
         }
+        Class layoutCls = NSClassFromString(@"YYTextLayout");
+        Method layoutDraw = layoutCls ? class_getInstanceMethod(layoutCls, NSSelectorFromString(@"drawInContext:size:point:view:layer:debug:cancel:")) : NULL;
+        if (layoutDraw && method_getNumberOfArguments(layoutDraw) == 9) {
+            char retType[8] = {0};
+            method_getReturnType(layoutDraw, retType, sizeof(retType));
+            if (retType[0] == 'v') {
+                gLayoutDraw = (DSTLayoutDrawIMP)method_setImplementation(layoutDraw, (IMP)DSTLayoutDrawHook);
+            }
+        }
         Class swift = object_getClass(NSClassFromString(@"DCDContentNodeAttributedStringGenerator"));
         IMP make = DSTReplace(swift, @"makeAttributedStringFrom:options:", (IMP)DSTMakeHook, "@32@0:8@16@24");
         if (make) gMake = (DSTMakeIMP)make;
-        DSTLogNative(@"Code blocks: YYText hook %@, Swift text hook %@", gCodeBlock ? @"on" : @"off", gMake ? @"on" : @"off");
+        DSTLogNative(@"Code blocks: YYText hook %@, layout hook %@, Swift text hook %@", gCodeBlock ? @"on" : @"off", gLayoutDraw ? @"on" : @"off", gMake ? @"on" : @"off");
     });
 }
 
@@ -375,9 +515,11 @@ NSDictionary *DSTCodeBlocksInfo(void) {
     return @{
         @"version": @1,
         @"yytext": @(gCodeBlock != NULL),
+        @"layout": @(gLayoutDraw != NULL),
         @"swift": @(gMake != NULL),
         @"colored": @(gColored),
         @"headers": @(gHeaders),
+        @"headerDraws": @(gHeaderDraws),
         @"failures": @(gFailures),
         @"lastHeader": gLastHeader ?: NSNull.null,
     };
