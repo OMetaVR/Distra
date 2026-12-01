@@ -138,6 +138,21 @@ function holdNativeCalls() {
     };
 }
 
+/**
+ * Creates Discord's native fast connect module now. Discord sends its gateway login (IDENTIFY)
+ * through it while it starts; when the module was only created later, on first use, the login
+ * often never went out, leaving the app stuck on cached data until something reconnected (seen on
+ * Discord 354: 3 of 3 cold starts stuck without this, 7 of 7 connected with it).
+ */
+function createFastConnectModule() {
+    try {
+        void (globalThis as any).nativeModuleProxy?.NativeFastConnectModule;
+    } catch { }
+    try {
+        (globalThis as any).__turboModuleProxy?.("NativeFastConnectModule");
+    } catch { }
+}
+
 function runEntry(originalRequire: (id: ModuleID) => unknown) {
     trace(`Discord's entry module requested; registry ${globalThis.modules == null ? "NOT captured" : `has ${globalThis.modules instanceof Map ? globalThis.modules.size : Object.keys(globalThis.modules).length} modules`}`);
     if (globalThis.modules instanceof Map) {
@@ -150,6 +165,7 @@ function runEntry(originalRequire: (id: ModuleID) => unknown) {
     let release = () => { };
     try {
         require("@/metro/modules").patchModuleFactories();
+        createFastConnectModule();
         release = holdNativeCalls();
     } catch (e) {
         report(e);
