@@ -1,5 +1,5 @@
 diff -ruN a/plugins/catbox.moe/src/index.tsx b/plugins/catbox.moe/src/index.tsx
---- a/plugins/catbox.moe/src/index.tsx	2026-10-14 17:27:21.084596992 -0400
+--- a/plugins/catbox.moe/src/index.tsx	2026-12-01 12:10:44.023832444 -0500
 +++ b/plugins/catbox.moe/src/index.tsx	2026-10-14 11:52:21.464556700 -0400
 @@ -18,7 +18,9 @@
      unpatches.push(patchUploader());
@@ -13,7 +13,7 @@ diff -ruN a/plugins/catbox.moe/src/index.tsx b/plugins/catbox.moe/src/index.tsx
      this.settings = settings;
    },
 diff -ruN a/plugins/nsfw-blur/src/index.ts b/plugins/nsfw-blur/src/index.ts
---- a/plugins/nsfw-blur/src/index.ts	2026-10-14 17:27:21.085167127 -0400
+--- a/plugins/nsfw-blur/src/index.ts	2026-12-01 12:10:44.024338908 -0500
 +++ b/plugins/nsfw-blur/src/index.ts	2026-10-14 15:57:47.737625900 -0400
 @@ -1,6 +1,5 @@
  import { findByName, findByProps } from "@vendetta/metro";
@@ -30,7 +30,7 @@ diff -ruN a/plugins/nsfw-blur/src/index.ts b/plugins/nsfw-blur/src/index.ts
  };
 \ No newline at end of file
 diff -ruN a/plugins/nsfw-blur/src/Settings.tsx b/plugins/nsfw-blur/src/Settings.tsx
---- a/plugins/nsfw-blur/src/Settings.tsx	2026-10-14 17:27:21.085136586 -0400
+--- a/plugins/nsfw-blur/src/Settings.tsx	2026-12-01 12:10:44.024303807 -0500
 +++ b/plugins/nsfw-blur/src/Settings.tsx	1969-12-31 19:00:00.000000000 -0500
 @@ -1,53 +0,0 @@
 -import { React, ReactNative } from "@vendetta/metro/common";
@@ -87,8 +87,64 @@ diff -ruN a/plugins/nsfw-blur/src/Settings.tsx b/plugins/nsfw-blur/src/Settings.
 -    )
 -}
 \ No newline at end of file
+diff -ruN a/plugins/RichPresence/src/index.ts b/plugins/RichPresence/src/index.ts
+--- a/plugins/RichPresence/src/index.ts	2026-12-01 12:10:44.023723961 -0500
++++ b/plugins/RichPresence/src/index.ts	2026-12-01 12:10:38.223253900 -0500
+@@ -48,7 +48,8 @@
+       type: "LOCAL_ACTIVITY_UPDATE",
+       activity: null,
+       pid: 1608,
+-      socketId: "RPC@Reveg",
++      // Distra: same socket as the activity it clears (was "RPC@Reveg", which cleared nothing).
++      socketId: "RichPresence@Vendetta",
+     });
+     logger.log("[Rich Presence] Cleared activity");
+     return null;
+@@ -110,18 +111,35 @@
+   return activity;
+ }
+ 
++function sendSelected() {
++  const current = storage.selections?.[storage.selected];
++  if (!current) {
++    logger.error("[Rich Presence] Invalid selected profile:", storage.selected);
++    return;
++  }
++
++  sendRequest(current).catch(e => logger.error("[Rich Presence] Send failed:", e));
++}
++
++// Distra: plugins start before Discord connects, and a new session resets local activities, so the
++// activity sent at startup was lost until the settings were saved again. Send it again whenever a
++// session starts or reconnects (after the dispatch, since dispatching inside one isn't allowed).
++let resendTimer: ReturnType<typeof setTimeout> | undefined;
++const SESSION_EVENTS = ["CONNECTION_OPEN", "START_SESSION"];
++function resendSoon() {
++  clearTimeout(resendTimer);
++  resendTimer = setTimeout(sendSelected, 500);
++}
++
+ export default {
+   onLoad() {
+-    const current = storage.selections?.[storage.selected];
+-    if (!current) {
+-      logger.error("[Rich Presence] Invalid selected profile:", storage.selected);
+-      return;
+-    }
+-
+-    sendRequest(current).catch(e => logger.error("[Rich Presence] Send failed:", e));
++    sendSelected();
++    for (const event of SESSION_EVENTS) FluxDispatcher.subscribe(event, resendSoon);
+   },
+ 
+   onUnload() {
++    for (const event of SESSION_EVENTS) FluxDispatcher.unsubscribe(event, resendSoon);
++    clearTimeout(resendTimer);
+     sendRequest(null);
+   },
+ 
 diff -ruN a/plugins/silentmessages/src/settings.tsx b/plugins/silentmessages/src/settings.tsx
---- a/plugins/silentmessages/src/settings.tsx	2026-10-14 17:27:21.085242118 -0400
+--- a/plugins/silentmessages/src/settings.tsx	2026-12-01 12:10:44.024415700 -0500
 +++ b/plugins/silentmessages/src/settings.tsx	2026-10-14 15:57:47.737349000 -0400
 @@ -1,94 +1,96 @@
 -import { React, stylesheet, ReactNative } from "@vendetta/metro/common";

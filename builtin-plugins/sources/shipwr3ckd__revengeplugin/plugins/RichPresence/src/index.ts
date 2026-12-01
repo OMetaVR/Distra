@@ -48,7 +48,8 @@ async function sendRequest(activity: Activity | null): Promise<Activity | null> 
       type: "LOCAL_ACTIVITY_UPDATE",
       activity: null,
       pid: 1608,
-      socketId: "RPC@Reveg",
+      // Distra: same socket as the activity it clears (was "RPC@Reveg", which cleared nothing).
+      socketId: "RichPresence@Vendetta",
     });
     logger.log("[Rich Presence] Cleared activity");
     return null;
@@ -110,18 +111,35 @@ async function sendRequest(activity: Activity | null): Promise<Activity | null> 
   return activity;
 }
 
+function sendSelected() {
+  const current = storage.selections?.[storage.selected];
+  if (!current) {
+    logger.error("[Rich Presence] Invalid selected profile:", storage.selected);
+    return;
+  }
+
+  sendRequest(current).catch(e => logger.error("[Rich Presence] Send failed:", e));
+}
+
+// Distra: plugins start before Discord connects, and a new session resets local activities, so the
+// activity sent at startup was lost until the settings were saved again. Send it again whenever a
+// session starts or reconnects (after the dispatch, since dispatching inside one isn't allowed).
+let resendTimer: ReturnType<typeof setTimeout> | undefined;
+const SESSION_EVENTS = ["CONNECTION_OPEN", "START_SESSION"];
+function resendSoon() {
+  clearTimeout(resendTimer);
+  resendTimer = setTimeout(sendSelected, 500);
+}
+
 export default {
   onLoad() {
-    const current = storage.selections?.[storage.selected];
-    if (!current) {
-      logger.error("[Rich Presence] Invalid selected profile:", storage.selected);
-      return;
-    }
-
-    sendRequest(current).catch(e => logger.error("[Rich Presence] Send failed:", e));
+    sendSelected();
+    for (const event of SESSION_EVENTS) FluxDispatcher.subscribe(event, resendSoon);
   },
 
   onUnload() {
+    for (const event of SESSION_EVENTS) FluxDispatcher.unsubscribe(event, resendSoon);
+    clearTimeout(resendTimer);
     sendRequest(null);
   },
 
