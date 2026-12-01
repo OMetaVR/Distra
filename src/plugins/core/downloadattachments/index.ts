@@ -10,7 +10,7 @@ import { findAssetId } from "@/lib/assets";
 import { Logger } from "@/lib/logger";
 import { addMessageSheetRows } from "@/lib/messageSheet";
 import { findByProps } from "@/metro";
-import { toasts } from "@/metro/common";
+import { showToast } from "@/ui/toasts";
 
 import { definePlugin } from "../types";
 
@@ -107,13 +107,7 @@ async function save(attachment: Attachment) {
     await manager.downloadMediaAssetWithContentType(url, type, attachment.contentType);
 }
 
-function toast(content: string, icon: string) {
-    try {
-        toasts.open({ key: TOAST_KEY, content, source: findAssetId(icon), icon: findAssetId(icon) });
-    } catch (e) {
-        logger.warn("Toast failed", e);
-    }
-}
+const toast = (content: string, icon: string) => showToast(content, findAssetId(icon), TOAST_KEY);
 
 let running = false;
 

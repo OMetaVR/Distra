@@ -22,6 +22,7 @@ import { LegacyButton } from "@/ui/CompatComponents";
 import { Forms } from "@/ui/components";
 import { constantsWithColors, semanticColors } from "@/ui/color";
 import { createThemedStyleSheet } from "@/ui/styles";
+import { legacyToasts } from "@/ui/toasts";
 
 const logger = new Logger("Enmity");
 
@@ -208,7 +209,7 @@ const modules = {
         Navigation: common.navigation,
         NavigationNative: common.NavigationNative,
         NavigationStack: common.navigationStack,
-        Toasts: common.toasts,
+        Toasts: legacyToasts,
         Clipboard: common.clipboard,
         Constants: constantsWithColors,
         Assets: common.assetsRegistry,

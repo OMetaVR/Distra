@@ -23,7 +23,7 @@ import * as components from "@/ui/components";
 import { ErrorBoundary } from "@/ui/ErrorBoundary";
 import { createThemedStyleSheet } from "@/ui/styles";
 import { createThemesApi } from "./themes";
-import { showToast } from "@/ui/toasts";
+import { legacyToasts, showToast } from "@/ui/toasts";
 
 // Vendetta's find() takes bare predicates. They can close over arbitrary state,
 // so they get no cache key (see metro/index.ts).
@@ -125,7 +125,7 @@ export function createVendettaObject() {
             channels: metro.findByPropsLazy("getVoiceChannelId"),
             i18n: common.i18n,
             url: common.url,
-            toasts: common.toasts,
+            toasts: legacyToasts,
             clipboard: common.clipboard,
             assets: common.assetsRegistry,
             invites: metro.findByPropsLazy("acceptInviteAndTransitionToInviteChannel"),
