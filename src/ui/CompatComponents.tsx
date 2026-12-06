@@ -1,10 +1,11 @@
 // Components Vendetta exposed under `@vendetta/ui/components` that Discord doesn't provide.
 // Reference: examples/Kettu-github/src/lib/ui/components/{Codeblock,Search}.tsx
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Image, Text, TextInput as NativeTextInput, View, type TextStyle, type ViewStyle } from "react-native";
 
 import { findAssetId } from "@/lib/assets";
+import { findByProps } from "@/metro";
 import { constants } from "@/metro/common";
 import { resolveSemanticColor, semanticColors } from "@/ui/color";
 import { Button, TextInput } from "@/ui/components";
@@ -76,3 +77,29 @@ export function LegacyButton({ color = "BRAND", size = "MEDIUM", text, style, ..
 }
 LegacyButton.Colors = keysOf(LEGACY_VARIANTS);
 LegacyButton.Sizes = keysOf(LEGACY_SIZES);
+
+const HELP_MESSAGE_TYPES: Record<string | number, "warning" | "info" | "critical" | "success"> = {
+    0: "warning", warning: "warning",
+    1: "info", info: "info",
+    2: "critical", error: "critical", critical: "critical",
+    3: "success", positive: "success", success: "success",
+};
+
+/**
+ * Fallback for Discord's removed HelpMessage component (replaced by InlineNotice in Discord 354).
+ * Accepts Vendetta's `messageType` (0 warning, 1 info, 2 error, 3 positive) and `children`.
+ */
+export function HelpMessage({ messageType = 1, children }: { messageType?: number | string; children?: ReactNode }) {
+    const InlineNotice = findByProps("TableRow", "TableRowGroup")?.InlineNotice;
+    if (typeof InlineNotice === "function") {
+        return <InlineNotice type={HELP_MESSAGE_TYPES[messageType] ?? "info"} message={children} />;
+    }
+    styles ??= createStyles();
+    return (
+        <View style={styles.codeBlock}>
+            <Text style={{ color: resolveSemanticColor(semanticColors.TEXT_DEFAULT ?? semanticColors.TEXT_NORMAL) }}>
+                {children}
+            </Text>
+        </View>
+    );
+}

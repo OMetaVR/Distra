@@ -131,3 +131,22 @@ test("icon tokens a theme leaves unset follow its text colours", () => {
     assert.equal(derived.CHAT_INPUT_SEND_BUTTON_ICON_ACTIVE_TINT, undefined, "icons that differ from text in some base are left alone");
     assert.equal(derived.ICON_STRONG, undefined, "colours the theme sets are kept");
 });
+
+test("carries removed Discord 348 badge tokens to Discord 354 names", () => {
+    const tokens354 = new Set(["BADGE_PRIMARY_BACKGROUND", "BADGE_SECONDARY_BACKGROUND", "BADGE_PRIMARY_TEXT", "BADGE_SECONDARY_TEXT"]);
+    const theme = {
+        name: "Badges",
+        spec: 2,
+        semanticColors: {
+            BADGE_BACKGROUND_BRAND: ["#112233"],
+            BADGE_BACKGROUND_DEFAULT: ["#445566"],
+            BADGE_TEXT_BRAND: ["#778899"],
+            BADGE_TEXT_DEFAULT: ["#aabbcc"],
+        },
+    };
+    const parsed = parseTheme(theme, { tokens: tokens354, rawColor: () => undefined, base: "dark" });
+    assert.equal(parsed.semantic.BADGE_PRIMARY_BACKGROUND, "#112233ff");
+    assert.equal(parsed.semantic.BADGE_SECONDARY_BACKGROUND, "#445566ff");
+    assert.equal(parsed.semantic.BADGE_PRIMARY_TEXT, "#778899ff");
+    assert.equal(parsed.semantic.BADGE_SECONDARY_TEXT, "#aabbccff");
+});

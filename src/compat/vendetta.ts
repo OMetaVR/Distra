@@ -18,7 +18,7 @@ import { pluginDataPath } from "@/plugins/paths";
 import * as pluginManager from "@/plugins/manager";
 import { showConfirmationAlert, showInputAlert } from "@/ui/alerts";
 import { constantsWithColors, rawColors, resolveSemanticColor, semanticColors } from "@/ui/color";
-import { Codeblock, Search } from "@/ui/CompatComponents";
+import { Codeblock, HelpMessage, Search } from "@/ui/CompatComponents";
 import * as components from "@/ui/components";
 import { ErrorBoundary } from "@/ui/ErrorBoundary";
 import { createThemedStyleSheet } from "@/ui/styles";
@@ -112,7 +112,11 @@ export function createVendettaObject() {
         findByName: (name: string, defaultExp?: boolean) => {
             // Decor's findByName("create") meant the zustand-style `create` module's default (as in Kettu).
             if (name === "create" && defaultExp === undefined) return metro.findByName("create", false)?.default;
-            return metro.findByName(name, defaultExp ?? true);
+            const exp = defaultExp ?? true;
+            const found = metro.findByName(name, exp);
+            if (found != null) return found;
+            if (name === "HelpMessage") return exp ? HelpMessage : { default: HelpMessage };
+            return found;
         },
         findByNameAll: (name: string, defaultExp = true) => metro.findByNameAll(name, defaultExp),
         findByDisplayName: (name: string, defaultExp = true) => metro.findByDisplayName(name, defaultExp),
@@ -178,7 +182,7 @@ export function createVendettaObject() {
                 ErrorBoundary,
                 Button: metro.findByPropsLazy("Looks", "Colors", "Sizes"),
                 Alert: proxyLazy(() => metro.findByDisplayName("FluxContainer(Alert)")),
-                HelpMessage: proxyLazy(() => metro.findByName("HelpMessage")),
+                HelpMessage: proxyLazy(() => metro.findByName("HelpMessage") ?? HelpMessage),
                 SafeAreaView: components.SafeAreaView,
                 Codeblock,
                 Search,

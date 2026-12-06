@@ -60,7 +60,8 @@ export async function sendFile(channelId: string, remoteUrl: string, filename: s
     const path = `${documentsPath()}/Distra/${relative}`;
 
     const { CloudUpload } = module("lib/uploader/CloudUpload.tsx") ?? {};
-    const UploadPlatform = module("lib/uploader/Upload.tsx")?.UploadPlatform;
+    const UploadPlatform = module("modules/media_uploads/UploadPlatform.tsx")?.UploadPlatform
+        ?? module("lib/uploader/Upload.tsx")?.UploadPlatform;
     if (!CloudUpload || !UploadPlatform) throw new Error("Discord's uploader wasn't found");
     const extension = safeName.split(".").pop()?.toLowerCase() ?? "";
     const upload = new CloudUpload(
