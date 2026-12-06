@@ -20,7 +20,9 @@ Use the rootful (iphoneos-arm) .deb; cyan rewrites its paths for injection.
 from __future__ import annotations
 
 import argparse
+import json
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -84,14 +86,46 @@ def add_alt_icons(app: Path, info: dict, icons: list[str]) -> None:
         print(f"added alternate app icon {name}")
 
 
-def patch_info_plist(app: Path, alt_icons: list[str]) -> None:
+def default_distra_version() -> str:
+    pkg = Path(__file__).resolve().parent.parent / "package.json"
+    return str(json.loads(pkg.read_text())["version"])
+
+
+def distra_build_code(version: str) -> int:
+    core = re.split(r"[-+]", version, maxsplit=1)[0]
+    parts = [int(p) for p in core.split(".") if p.isdigit()]
+    major = parts[0] if len(parts) > 0 else 0
+    minor = parts[1] if len(parts) > 1 else 0
+    patch = parts[2] if len(parts) > 2 else 0
+    return major * 10000 + minor * 100 + patch
+
+
+def patch_info_plist(app: Path, alt_icons: list[str], distra_version: str) -> None:
     info_path = app / "Info.plist"
     info = plistlib.loads(info_path.read_bytes())
     # Show Documents (and Distra/IconPacks) in the Files app. cyan's -d only sets UIFileSharingEnabled.
     info["UIFileSharingEnabled"] = True
     info["LSSupportsOpeningDocumentsInPlace"] = True
+
+    # Stamp a monotonic CFBundleVersion (e.g. 123054 -> 123054.104 for Distra 0.1.4) so SideStore
+    # and AltStore see each Distra release as an update even on the same Discord base version, while
+    # leaving CFBundleShortVersionString untouched and preserving integerValue == 123054.
+    orig_build = str(info.get("CFBundleVersion", "")).strip()
+    base_build = orig_build.split(".", 1)[0] if orig_build else "0"
+    new_build = f"{base_build}.{distra_build_code(distra_version)}"
+    info["CFBundleVersion"] = new_build
+    print(f"CFBundleVersion: {orig_build or '(none)'} -> {new_build} (Distra {distra_version})")
+
     add_alt_icons(app, info, alt_icons)
     info_path.write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
+
+    plugins_dir = app / "PlugIns"
+    if plugins_dir.is_dir():
+        for ext_info_path in sorted(plugins_dir.glob("*.appex/Info.plist")):
+            ext_info = plistlib.loads(ext_info_path.read_bytes())
+            if str(ext_info.get("CFBundleVersion", "")).strip() == orig_build:
+                ext_info["CFBundleVersion"] = new_build
+                ext_info_path.write_bytes(plistlib.dumps(ext_info, fmt=plistlib.FMT_BINARY))
 
 
 # App extensions that need Distra loaded too: the screen-share extension reaches the app through the
@@ -184,6 +218,7 @@ def main() -> int:
     parser.add_argument("--name", help="display name")
     parser.add_argument("--bundle-id", help="bundle id, to install next to the App Store Discord")
     parser.add_argument("--remove-extensions", action="store_true", help="remove app extensions (needed by some signing setups)")
+    parser.add_argument("--distra-version", default=None, help="Distra version for CFBundleVersion suffix (defaults to package.json)")
     parser.add_argument("--cyan", default="cyan", help="cyan executable")
     args = parser.parse_args()
 
@@ -201,7 +236,7 @@ def main() -> int:
         app = find_app(work / "Payload")
 
         add_icon_packs(app, args.icon_pack)
-        patch_info_plist(app, args.alt_icon)
+        patch_info_plist(app, args.alt_icon, args.distra_version or default_distra_version())
         if not args.remove_extensions:
             load_distra_in_extensions(app, work, args.cyan)
 
