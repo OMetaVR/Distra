@@ -7,17 +7,21 @@ export interface LoaderPayload {
     platform: "ios";
     /** Whether the tweak is installed through a jailbreak (vs. injected into an IPA). */
     jailbroken: boolean;
+    /** Detected install environment (added in 0.1.5; falls back to jailbroken bool on older loaders). */
+    installType?: "jailbreak" | "livecontainer" | "ipa";
     bridge: { module: string; method: string; key: string };
     discord: { version: string; build: string; bundleId: string };
     safeMode: { enabled: boolean; reason: "user" | "crash-loop" | null; failedBoots: number };
     config: LoaderConfig;
     /** Where the running bundle came from. */
-    bundle: { source: "embedded" | "custom-url"; version: string };
+    bundle: { source: "embedded" | "ota" | "custom-url"; version: string; pending?: boolean };
 }
 
 /** Documents/Distra/loader.json, read natively at launch (tweak/Sources/DSTLoader.m). */
 export interface LoaderConfig {
     customLoadUrl: { enabled: boolean; url: string };
+    /** Signed OTA JS bundle updates (tweak/Sources/DSTOta.m). */
+    ota?: { enabled: boolean; channel: "stable" | "beta"; manifestUrl?: string };
     safeMode: boolean;
     /** Native banner after a launch that went fine (problems always show one). */
     showSuccessBanner: boolean;

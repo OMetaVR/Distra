@@ -6,6 +6,7 @@ import { exposeNativeModuleAliases, reloadApp } from "@/core/native";
 import { isRemoteDebuggerEnabled, startRemoteDebugger } from "@/core/devtools";
 import { installErrorGuard } from "@/core/errorGuard";
 import { isForeignLoader, isSafeMode, loader } from "@/core/loader";
+import * as ota from "@/core/ota";
 import { initSettings, loaderConfig, settings } from "@/core/settings";
 import { patchCommands, registerCommand } from "@/lib/commands";
 import { initIconPack } from "@/lib/iconpacks";
@@ -104,6 +105,7 @@ const STARTUP_LOOKUPS_MS = 10_000;
 export async function start() {
     setTimeout(metro.endStartupLookups, STARTUP_LOOKUPS_MS);
     await step("plugin updates", pluginManager.updatePlugins);
+    void step("ota check", ota.initOtaCheck);
 
     if (isSafeMode()) {
         setTimeout(() => showToast("Distra is in safe mode"), 2000);
@@ -129,6 +131,7 @@ function createGlobalApi() {
         commands: { registerCommand },
         chatBar: { register: registerChatBarButton, update: updateChatBar },
         themes,
+        ota,
         settingsUI: { registerSection },
         native: { call: callNative },
         reload: reloadApp,

@@ -103,7 +103,7 @@ createServer(async (request, response) => {
     try {
         // The development bundle, for Developer > Load from custom URL (rebuild with `node scripts/build.mjs`),
         // and the built-in plugins it loads from next to itself (`node scripts/build-plugins.mjs`).
-        const served = { "GET /distra.js": "application/javascript", "GET /builtins.json": "application/json" }[route];
+        const served = { "GET /distra.js": "application/javascript", "GET /builtins.json": "application/json", "GET /distra-ota.json": "application/json" }[route];
         if (served) {
             const file = path.join(stateDir, url.pathname.slice(1));
             if (!existsSync(file)) return json(response, 404, { error: `no ${url.pathname.slice(1)}; run pnpm build` });

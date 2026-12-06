@@ -263,6 +263,18 @@ static NSDictionary<NSString *, DSTHandler> *DSTHandlers(void) {
             @"appGroups.info": ^(NSArray *args, DSTDone done) {
                 done(DSTAppGroupInfo(), nil);
             },
+            // Signed OTA bundle updates
+            @"ota.status": ^(NSArray *args, DSTDone done) {
+                done(DSTOtaStatus(), nil);
+            },
+            @"ota.install": ^(NSArray *args, DSTDone done) {
+                DSTOtaInstallManifest(DSTArg(args, 0), done);
+            },
+            @"ota.clear": ^(NSArray *args, DSTDone done) {
+                NSError *error;
+                BOOL ok = DSTOtaClear(&error);
+                done(NSNull.null, ok ? nil : error.localizedDescription);
+            },
             @"reactions.inspect": ^(NSArray *args, DSTDone done) {
                 dispatch_async(dispatch_get_main_queue(), ^{ done(DSTReactionsInspect(), nil); });
             },

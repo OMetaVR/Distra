@@ -7,20 +7,28 @@
 extern const char kDistraBuiltins[];
 extern const char kDistraBuiltinsEnd[];
 
+static NSDictionary<NSString *, NSDictionary *> *gBuiltinPlugins;
+
+void DSTBuiltinsReset(void) {
+    @synchronized (DSTLoader.class) {
+        gBuiltinPlugins = nil;
+    }
+}
+
 static NSDictionary<NSString *, NSDictionary *> *DSTBuiltinPlugins(void) {
-    static NSDictionary *plugins;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        NSData *blob = [NSData dataWithBytesNoCopy:(void *)kDistraBuiltins length:(NSUInteger)(kDistraBuiltinsEnd - kDistraBuiltins) freeWhenDone:NO];
+    @synchronized (DSTLoader.class) {
+        if (gBuiltinPlugins) return gBuiltinPlugins;
+        NSData *otaBlob = DSTOtaBuiltinsData();
+        NSData *blob = otaBlob ?: [NSData dataWithBytesNoCopy:(void *)kDistraBuiltins length:(NSUInteger)(kDistraBuiltinsEnd - kDistraBuiltins) freeWhenDone:NO];
         NSDictionary *root = [NSJSONSerialization JSONObjectWithData:blob options:0 error:nil];
         NSMutableDictionary *byId = [NSMutableDictionary dictionary];
         for (NSDictionary *plugin in root[@"plugins"]) {
             if ([plugin isKindOfClass:NSDictionary.class] && [plugin[@"id"] isKindOfClass:NSString.class]) byId[plugin[@"id"]] = plugin;
         }
-        plugins = byId;
-        DSTLogNative(@"Loaded %lu built-in plugins", (unsigned long)plugins.count);
-    });
-    return plugins;
+        gBuiltinPlugins = byId;
+        DSTLogNative(@"Loaded %lu built-in plugins (%@)", (unsigned long)gBuiltinPlugins.count, otaBlob ? @"ota" : @"embedded");
+        return gBuiltinPlugins;
+    }
 }
 
 NSArray<NSDictionary *> *DSTBuiltinIndex(void) {

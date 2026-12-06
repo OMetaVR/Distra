@@ -19,6 +19,7 @@ static NSURL *DSTLoaderConfigURL(void) {
 static NSDictionary *DSTDefaultLoaderConfig(void) {
     return @{
         @"customLoadUrl": @{ @"enabled": @NO, @"url": @"http://localhost:4040/distra.js" },
+        @"ota": @{ @"enabled": @YES, @"channel": @"stable" },
         @"safeMode": @NO,
         @"showSuccessBanner": @NO,
     };
@@ -28,6 +29,7 @@ NSDictionary *DSTLoaderConfig(void) {
     NSMutableDictionary *config = [DSTDefaultLoaderConfig() mutableCopy];
     [config addEntriesFromDictionary:DSTReadJSONObject(DSTLoaderConfigURL()) ?: @{}];
     if (![config[@"customLoadUrl"] isKindOfClass:NSDictionary.class]) config[@"customLoadUrl"] = DSTDefaultLoaderConfig()[@"customLoadUrl"];
+    if (![config[@"ota"] isKindOfClass:NSDictionary.class]) config[@"ota"] = DSTDefaultLoaderConfig()[@"ota"];
     return config;
 }
 
@@ -72,14 +74,16 @@ BOOL DSTSetLoaderConfig(NSDictionary *config, NSError **error) {
     return result;
 }
 
-- (NSDictionary *)payloadWithConfig:(NSDictionary *)config guard:(DSTBootGuard *)guard bundleSource:(NSString *)source bundleVersion:(NSString *)version {
+- (NSDictionary *)payloadWithConfig:(NSDictionary *)config guard:(DSTBootGuard *)guard bundleSource:(NSString *)source bundleVersion:(NSString *)version pending:(BOOL)pending {
     NSDictionary *info = NSBundle.mainBundle.infoDictionary;
     BOOL safeMode = guard.mode == DSTBootModeSafe;
+    NSString *installType = DSTIsJailbroken() ? @"jailbreak" : DSTIsLiveContainer() ? @"livecontainer" : @"ipa";
     return @{
         @"name": DSTLoaderName,
         @"version": DSTLoaderVersion,
         @"platform": @"ios",
         @"jailbroken": @(DSTIsJailbroken()),
+        @"installType": installType,
         @"bridge": @{ @"module": @"FileReaderModule", @"method": @"readAsDataURL", @"key": @"distra" },
         @"discord": @{
             @"version": info[@"CFBundleShortVersionString"] ?: @"unknown",
@@ -92,7 +96,7 @@ BOOL DSTSetLoaderConfig(NSDictionary *config, NSError **error) {
             @"failedBoots": @(guard.failedBoots),
         },
         @"config": config,
-        @"bundle": @{ @"source": source, @"version": version },
+        @"bundle": @{ @"source": source, @"version": version, @"pending": @(pending) },
     };
 }
 
@@ -104,10 +108,12 @@ BOOL DSTSetLoaderConfig(NSDictionary *config, NSError **error) {
         return nil;
     }
 
+    DSTBuiltinsReset();
     NSDictionary *config = DSTLoaderConfig();
     NSData *bundle;
     NSString *source = @"embedded";
     NSString *version = @(kDistraBundleVersion);
+    BOOL pending = NO;
 
     NSDictionary *custom = config[@"customLoadUrl"];
     if ([custom[@"enabled"] boolValue] && [custom[@"url"] isKindOfClass:NSString.class]) {
@@ -117,11 +123,20 @@ BOOL DSTSetLoaderConfig(NSDictionary *config, NSError **error) {
             version = custom[@"url"];
         }
     }
+    NSDictionary *ota = config[@"ota"];
+    if (!bundle && [ota[@"enabled"] boolValue]) {
+        NSString *otaVersion;
+        bundle = DSTOtaResolveBundleForLaunch(guard.mode, guard.failedBoots, &otaVersion, &pending);
+        if (bundle) {
+            source = @"ota";
+            version = otaVersion ?: @"ota";
+        }
+    }
     if (!bundle) {
         bundle = [NSData dataWithBytesNoCopy:(void *)kDistraBundle length:kDistraBundleLength freeWhenDone:NO];
     }
 
-    NSData *payloadJSON = [NSJSONSerialization dataWithJSONObject:[self payloadWithConfig:config guard:guard bundleSource:source bundleVersion:version] options:0 error:nil];
+    NSData *payloadJSON = [NSJSONSerialization dataWithJSONObject:[self payloadWithConfig:config guard:guard bundleSource:source bundleVersion:version pending:pending] options:0 error:nil];
     NSMutableData *script = [NSMutableData dataWithCapacity:bundle.length + payloadJSON.length + 64];
     [script appendData:[@"globalThis.__DISTRA_LOADER__=" dataUsingEncoding:NSUTF8StringEncoding]];
     [script appendData:payloadJSON];
@@ -129,7 +144,7 @@ BOOL DSTSetLoaderConfig(NSDictionary *config, NSError **error) {
     [script appendData:bundle];
 
     if (guard.mode == DSTBootModeSafe) DSTShowRecoveryAlertIfNeeded();
-    DSTLogNative(@"Injecting Distra (%@ bundle %@, %lu bytes)", source, version, (unsigned long)script.length);
+    DSTLogNative(@"Injecting Distra (%@ bundle %@%@, %lu bytes)", source, version, pending ? @", pending" : @"", (unsigned long)script.length);
     return script;
 }
 

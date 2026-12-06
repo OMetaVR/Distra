@@ -62,6 +62,15 @@ static const int64_t kStableAfterSeconds = 15;
 - (void)markStable {
     @synchronized (self) {
         DSTWriteJSONObject(@{ @"failedBoots": @0 }, self.stateURL, nil);
+        DSTOtaMarkStable();
+    }
+}
+
+- (void)resetFailedBoots {
+    @synchronized (self) {
+        _failedBoots = 0;
+        // Keep 1 recorded for the current fallback launch still in progress; markStable clears it to 0.
+        DSTWriteJSONObject(@{ @"failedBoots": @1 }, self.stateURL, nil);
     }
 }
 

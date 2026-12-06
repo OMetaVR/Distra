@@ -77,3 +77,16 @@ BOOL DSTIsJailbroken(void) {
     });
     return jailbroken;
 }
+
+BOOL DSTIsLiveContainer(void) {
+    static BOOL liveContainer;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSDictionary *env = NSProcessInfo.processInfo.environment;
+        NSString *bundlePath = NSBundle.mainBundle.bundlePath ?: @"";
+        liveContainer = env[@"LC_HOME_PATH"] != nil
+            || [bundlePath containsString:@"/Documents/Applications/"]
+            || [bundlePath containsString:@"/LiveContainer/Applications/"];
+    });
+    return liveContainer;
+}

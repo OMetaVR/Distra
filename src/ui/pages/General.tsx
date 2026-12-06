@@ -1,12 +1,15 @@
+import { useEffect, useReducer, useState } from "react";
 import { ScrollView } from "react-native";
 
 import { loader } from "@/core/loader";
 import { reloadApp } from "@/core/native";
+import { checkForOtaUpdate, clearOtaUpdate, getCachedOtaStatus, onOtaChange, otaChannel, refreshOtaStatus } from "@/core/ota";
 import { loaderConfig, settings } from "@/core/settings";
 import { useProxy } from "@/core/storage";
 import { findAssetId } from "@/lib/assets";
 import { confirm } from "@/ui/alerts";
 import { Stack, TableRow, TableRowGroup, TableRowTrailingText, TableSwitchRow, Text } from "@/ui/components";
+import { showToast } from "@/ui/toasts";
 
 const Icon = ({ name }: { name: string }) => <TableRow.Icon source={findAssetId(name)} />;
 
@@ -18,13 +21,65 @@ async function reloadWithConfirm(reason: string) {
     if (await confirm({ title: "Reload Discord?", message: reason, confirmText: "Reload" })) reloadApp();
 }
 
+function installTypeLabel(): string {
+    if (loader.installType === "livecontainer") return "LiveContainer";
+    if (loader.installType === "jailbreak" || loader.jailbroken) return "Jailbreak tweak";
+    return "Injected IPA";
+}
+
 export default function General() {
     useProxy(settings);
     useProxy(loaderConfig);
+    const [, rerender] = useReducer((n: number) => n + 1, 0);
+    const [checking, setChecking] = useState(false);
+
+    useEffect(() => {
+        void refreshOtaStatus();
+        return onOtaChange(rerender);
+    }, []);
+
+    const otaStatus = getCachedOtaStatus();
+    const otaEnabled = loaderConfig.ota?.enabled ?? true;
+    const channel = otaChannel();
 
     const safeModeReason = loader.safeMode.reason === "crash-loop"
         ? `Discord failed to start ${loader.safeMode.failedBoots} times in a row, so plugins and icon packs were not loaded.`
         : "Plugins and icon packs are not loaded.";
+
+    const bundleTag = loader.bundle.source === "ota"
+        ? `${DISTRA_VERSION} (${DISTRA_COMMIT}, OTA)`
+        : `${DISTRA_VERSION} (${DISTRA_COMMIT})`;
+
+    async function handleCheckUpdates() {
+        if (checking) return;
+        setChecking(true);
+        try {
+            const result = await checkForOtaUpdate({ manual: true });
+            if (result.state === "staged") {
+                reloadWithConfirm(`Distra ${result.version} was verified and staged. Reload now to apply it.`);
+            } else if (result.state === "up-to-date") {
+                showToast(`Up to date (${result.version})`, findAssetId("CheckmarkLargeIcon"));
+            } else if (result.state === "unavailable") {
+                showToast(result.reason, findAssetId("CircleInformationIcon"));
+            } else if (result.state === "error") {
+                showToast(result.message, findAssetId("ic_warning_24px"));
+            }
+        } finally {
+            setChecking(false);
+        }
+    }
+
+    async function handleRevertOta() {
+        const ok = await confirm({
+            title: "Revert to embedded bundle?",
+            message: "Deletes downloaded OTA JS updates and reloads with the bundle embedded in Distra.dylib.",
+            confirmText: "Revert & reload",
+            destructive: true,
+        });
+        if (!ok) return;
+        await clearOtaUpdate();
+        setTimeout(reloadApp, 300);
+    }
 
     return (
         <ScrollView contentContainerStyle={{ paddingBottom: 38 }}>
@@ -45,11 +100,62 @@ export default function General() {
                 )}
 
                 <TableRowGroup title="Info">
-                    <InfoRow label="Distra" value={`${DISTRA_VERSION} (${DISTRA_COMMIT})`} icon="ic_badge_staff" />
+                    <InfoRow label="Distra" value={bundleTag} icon="ic_badge_staff" />
                     <InfoRow label="Loader" value={`${loader.name} ${loader.version}`} icon="SettingsIcon" />
                     <InfoRow label="Discord" value={`${loader.discord.version} (${loader.discord.build})`} icon="CircleInformationIcon" />
-                    <InfoRow label="Install type" value={loader.jailbroken ? "Jailbreak tweak" : "Injected IPA"} icon="MobilePhoneIcon" />
+                    <InfoRow label="Install type" value={installTypeLabel()} icon="MobilePhoneIcon" />
                 </TableRowGroup>
+
+                {otaStatus && (
+                    <TableRowGroup title="Updates">
+                        <TableSwitchRow
+                            label="Automatic JS updates"
+                            subLabel="Pull signed JS bundle fixes without re-sideloading the IPA. Rolls back automatically if an update crashes on boot."
+                            icon={<Icon name="DownloadIcon" />}
+                            value={otaEnabled}
+                            onValueChange={(enabled: boolean) => void (loaderConfig.ota = { channel, ...loaderConfig.ota, enabled })}
+                        />
+                        <TableRow
+                            label="Update channel"
+                            subLabel="Tap to switch between Stable releases and Beta main builds."
+                            icon={<Icon name="BeakerIcon" />}
+                            trailing={<TableRowTrailingText text={channel === "beta" ? "Beta" : "Stable"} />}
+                            onPress={() => {
+                                const next = channel === "beta" ? "stable" : "beta";
+                                loaderConfig.ota = { enabled: otaEnabled, ...loaderConfig.ota, channel: next };
+                            }}
+                        />
+                        <TableRow
+                            label={checking ? "Checking for updates..." : "Check for updates"}
+                            subLabel={`Embedded: ${otaStatus.embeddedVersion}${otaStatus.active ? ` | Active OTA: ${otaStatus.active.version}` : ""}`}
+                            icon={<Icon name="RetryIcon" />}
+                            onPress={handleCheckUpdates}
+                        />
+                        {otaStatus.pending && !(loader.bundle.source === "ota" && loader.bundle.pending && loader.bundle.version === otaStatus.pending.version) && (
+                            <TableRow
+                                label={`Reload to apply ${otaStatus.pending.version}`}
+                                subLabel="Signed update is staged and ready."
+                                icon={<Icon name="CheckmarkLargeIcon" />}
+                                onPress={() => reloadWithConfirm(`Apply staged update ${otaStatus.pending!.version}?`)}
+                            />
+                        )}
+                        {otaStatus.lastRollback && (
+                            <TableRow
+                                label={`Rolled back ${otaStatus.lastRollback.version}`}
+                                subLabel={`Reason: ${otaStatus.lastRollback.reason}. Using the previous working bundle.`}
+                                icon={<Icon name="WarningIcon" />}
+                            />
+                        )}
+                        {(otaStatus.active || otaStatus.pending || loader.bundle.source === "ota") && (
+                            <TableRow
+                                label="Revert to embedded bundle"
+                                subLabel="Clear downloaded OTA updates and use the bundle inside Distra.dylib."
+                                icon={<Icon name="TrashIcon" />}
+                                onPress={handleRevertOta}
+                            />
+                        )}
+                    </TableRowGroup>
+                )}
 
                 <TableRowGroup title="Actions">
                     <TableRow

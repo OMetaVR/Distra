@@ -119,10 +119,26 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           name: distra-tweak
           path: artifacts
+
+      - name: Sign OTA manifest
+        if: env.DISTRA_OTA_PRIVATE_KEY != ''
+        env:
+          DISTRA_OTA_PRIVATE_KEY: ${{ secrets.DISTRA_OTA_PRIVATE_KEY }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          node scripts/sign-ota.mjs --sign \
+            --channel stable \
+            --base-url "https://github.com/$REPO/releases/download/$TAG" \
+            --bundle artifacts/dist/distra.js \
+            --builtins artifacts/dist/builtins.json \
+            --out artifacts/dist/distra-ota.json
 
       - uses: softprops/action-gh-release@v2
         with:
@@ -130,6 +146,8 @@ jobs:
             artifacts/tweak/packages/*.deb
             artifacts/dist/Distra.dylib
             artifacts/dist/distra.js
+            artifacts/dist/builtins.json
+            artifacts/dist/distra-ota.json
 
   beta:
     name: Beta release
@@ -143,10 +161,25 @@ jobs:
       group: beta-release
       cancel-in-progress: true
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           name: distra-tweak
           path: artifacts
+
+      - name: Sign OTA manifest
+        if: env.DISTRA_OTA_PRIVATE_KEY != ''
+        env:
+          DISTRA_OTA_PRIVATE_KEY: ${{ secrets.DISTRA_OTA_PRIVATE_KEY }}
+          REPO: ${{ github.repository }}
+        run: |
+          node scripts/sign-ota.mjs --sign \
+            --channel beta \
+            --base-url "https://github.com/$REPO/releases/download/beta" \
+            --bundle artifacts/dist/distra.js \
+            --builtins artifacts/dist/builtins.json \
+            --out artifacts/dist/distra-ota.json
 
       - name: Publish beta
         env:
@@ -157,6 +190,8 @@ jobs:
           short="${GITHUB_SHA::7}"
           notes="$(printf 'Automatic build of %s.\n\n%s\n\n**Distra.dylib**: inject into Discord with LiveContainer or an IPA patcher.\n**.deb**: rootful (iphoneos-arm) and rootless (iphoneos-arm64) jailbreak packages.' "$short" "$COMMIT_MESSAGE")"
           gh release delete beta --repo "$REPO" --yes --cleanup-tag || true
+          files=(artifacts/dist/Distra.dylib artifacts/tweak/packages/*.deb artifacts/dist/distra.js artifacts/dist/builtins.json)
+          if [ -f artifacts/dist/distra-ota.json ]; then files+=(artifacts/dist/distra-ota.json); fi
           gh release create beta --repo "$REPO" --target "$GITHUB_SHA" --prerelease \
             --title "Beta ($short)" --notes "$notes" \
-            artifacts/dist/Distra.dylib artifacts/tweak/packages/*.deb artifacts/dist/distra.js
+            "${files[@]}"

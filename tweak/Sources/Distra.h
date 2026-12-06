@@ -38,6 +38,9 @@ BOOL DSTWriteJSONObject(id object, NSURL *url, NSError **error);
 /** Whether this dylib was installed by a jailbreak (vs. injected into the app bundle). */
 BOOL DSTIsJailbroken(void);
 
+/** Whether Discord is running inside LiveContainer (`.../Documents/Applications/...`). */
+BOOL DSTIsLiveContainer(void);
+
 NSError *DSTError(NSString *message);
 
 #pragma mark - Loader config (DSTLoader.m)
@@ -62,6 +65,8 @@ typedef NS_ENUM(NSInteger, DSTBootMode) {
 - (DSTBootMode)beginLaunch;
 /** Clears the failed launch counter. */
 - (void)markStable;
+/** Clears only the failed launch counter (used after OTA auto-rollback). */
+- (void)resetFailedBoots;
 @property (nonatomic, readonly) DSTBootMode mode;
 @property (nonatomic, readonly, copy) NSString *safeModeReason;
 @property (nonatomic, readonly) NSInteger failedBoots;
@@ -104,6 +109,23 @@ void DSTLogNative(NSString *format, ...) NS_FORMAT_FUNCTION(1, 2);
 NSArray<NSDictionary *> *DSTBuiltinIndex(void);
 /** Code for one built-in plugin, or nil. */
 NSString *DSTBuiltinCode(NSString *pluginId);
+/** Drops cached builtins so a reload picks up OTA vs embedded builtins. */
+void DSTBuiltinsReset(void);
+
+#pragma mark - Signed OTA updates (DSTOta.m)
+
+/** Returns the verified OTA bundle to run for this launch (handling rollback), or nil for embedded. */
+NSData *DSTOtaResolveBundleForLaunch(DSTBootMode mode, NSInteger failedBoots, NSString **outVersion, BOOL *outPending);
+/** Verified OTA builtins.json for the current launch, or nil to use embedded builtins. */
+NSData *DSTOtaBuiltinsData(void);
+/** Promotes a pending OTA bundle to active once the launch stabilizes. */
+void DSTOtaMarkStable(void);
+/** Verifies a signed manifest JSON string, downloads & hashes the payload, and stages it to pending. */
+void DSTOtaInstallManifest(NSString *manifestText, void (^done)(id result, NSString *error));
+/** Current OTA state (active, pending, rejected, lastRollback, embeddedVersion). */
+NSDictionary *DSTOtaStatus(void);
+/** Removes active and pending OTA bundles so the next reload uses the embedded bundle. */
+BOOL DSTOtaClear(NSError **error);
 
 #pragma mark - SQLite (DSTDatabase.m)
 
