@@ -26,11 +26,24 @@ Distra section in Discord's own settings.
 
 ## Install
 
+**Sideloading source**: add Distra to SideStore, AltStore or Feather once and get each release as
+an update there. Open [mmeta.cloud/repo](https://mmeta.cloud/repo#distra) on your iPhone and tap
+your app's button, or add this URL in its Sources tab:
+
+```text
+https://mmeta.cloud/repo/source.json
+```
+
+The source installs the same `Distra.ipa` as the releases below. New releases usually show up in
+it within a few hours.
+
 **Releases** ([latest](../../releases/latest)) are tested builds and include everything:
 
 - **`Distra.ipa`**: Discord with Distra already injected, for sideloading (AltStore, SideStore,
-  Sideloadly, TrollStore…). IPAs are only published with full releases.
-- **`Distra.dylib`**: inject into Discord yourself with LiveContainer or an IPA patcher (no Substrate needed).
+  Sideloadly, TrollStore…). The only install with screen sharing. IPAs are only published with
+  full releases.
+- **`Distra.dylib`**: inject into Discord yourself with LiveContainer or an IPA patcher (no
+  Substrate needed). Everything but screen sharing.
 - **`*_iphoneos-arm.deb`** / **`*_iphoneos-arm64.deb`**: rootful / rootless jailbreak packages.
 
 **Screen sharing** needs the IPA installed as its own app. Sideloading renames Discord's shared App
