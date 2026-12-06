@@ -83,8 +83,9 @@ export async function initThemes() {
         themeState.discordTheme = theme;
         if (themeState.selected && themeState.base === "auto") apply();
     });
-    if (!themeState.selected) return;
+    // React captures the memoized message renderer when chat first mounts.
     patchChatBackground();
+    if (!themeState.selected) return;
     try {
         apply({ update: false });
         logger.info(`Theme ${themeInfo(getSelectedTheme()!)?.name ?? themeState.selected} applied`);

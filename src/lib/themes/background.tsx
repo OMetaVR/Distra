@@ -1,11 +1,11 @@
 // A theme's background image behind the message list. The list's own background is made
 // translucent by the theme's opacity so the image shows through.
 
-import { ImageBackground, StyleSheet } from "react-native";
+import { cloneElement, isValidElement, type ReactNode } from "react";
+import { ImageBackground, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 
 import { logger } from "@/lib/logger";
 import { corePatcher } from "@/lib/patcher";
-import { findInReactTree } from "@/lib/utils";
 import { findByFilePath } from "@/metro";
 
 import { withOpacity } from "./color";
@@ -22,31 +22,52 @@ function activeBackground() {
     return background;
 }
 
+function tintChatList(element: ReactNode, opacity: number): ReactNode {
+    if (Array.isArray(element)) {
+        const children = element.map(child => tintChatList(child, opacity));
+        return children.some((child, index) => child !== element[index]) ? children : element;
+    }
+    if (!isValidElement<{ style?: StyleProp<ViewStyle>; children?: ReactNode }>(element)) return element;
+
+    const { style, children } = element.props;
+    if (style && "HACK_fixModalInteraction" in element.props) {
+        const backgroundColor = StyleSheet.flatten(style)?.backgroundColor;
+        const color = typeof backgroundColor === "string" ? backgroundColor : "#000000";
+        return cloneElement(element, { style: [style, { backgroundColor: withOpacity(color, opacity) }] });
+    }
+
+    const tinted = tintChatList(children, opacity);
+    return tinted === children ? element : cloneElement(element, { children: tinted });
+}
+
 export function patchChatBackground() {
     if (patched) return;
     const Messages = findByFilePath("modules/messages/native/Messages.tsx", true);
-    if (!Messages?.render && !Messages?.type?.render) {
+    const legacy = typeof Messages?.render === "function" ? Messages : Messages?.type;
+    const renderer = typeof legacy?.render === "function"
+        ? undefined
+        : findByFilePath("modules/messages/native/MessagesRenderer.tsx", true);
+    if (typeof legacy?.render !== "function" && typeof renderer?.type !== "function") {
         logger.warn("Theme backgrounds unavailable: message list component not found");
         return;
     }
-    patched = true;
-    const target = Messages.render ? Messages : Messages.type;
 
-    corePatcher.after("render", target, (_, ret) => {
+    corePatcher.after(renderer ? "type" : "render", renderer ?? legacy, (_, ret) => {
         const background = activeBackground();
-        if (!background) return;
+        if (!background && !renderer) return;
 
-        const list = findInReactTree(ret, (node: any) => node?.props && "HACK_fixModalInteraction" in node.props && node.props.style);
-        if (list) {
-            const flat = StyleSheet.flatten(list.props.style) ?? {};
-            const color = typeof flat.backgroundColor === "string" ? flat.backgroundColor : "#000000";
-            list.props.style = [list.props.style, { backgroundColor: withOpacity(color, 1 - (background.opacity ?? 1)) }];
-        }
+        // Keep the native list mounted when the memoized renderer's background changes.
+        const chat = background ? tintChatList(ret, 1 - (background.opacity ?? 1)) : ret;
 
         return (
-            <ImageBackground style={{ flex: 1, height: "100%" }} source={{ uri: background.url }} blurRadius={background.blur}>
-                {ret}
+            <ImageBackground
+                style={{ flex: 1, height: "100%" }}
+                source={background ? { uri: background.url } : undefined}
+                blurRadius={background?.blur}
+            >
+                {chat}
             </ImageBackground>
         );
     });
+    patched = true;
 }
