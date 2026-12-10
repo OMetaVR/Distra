@@ -29,8 +29,9 @@ import expandableBadges from "./expandablebadges";
 import disableCallIdle from "./disablecallidle";
 import distraHelper from "./distrahelper";
 import remoteCommands from "./remotecommands";
+import notifications from "./notifications";
 import type { CorePlugin } from "./types";
 
-export const corePlugins: CorePlugin[] = [messageLogger, platformIndicators, radialStatus, hideChatButtons, fakeNitro, pinDms, friendshipRanks, whosTyping, customTimestamps, timezones, lastActive, hideMessages, blockKeywords, downloadAttachments, whoReacted, clickableRoles, customFolderIcons, messageColors, roleColorEverywhere, showBadgesInChat, volumeBooster, voiceStats, betterCodeBlocks, fontLoader, fakeBadges, expandableBadges, disableCallIdle, distraHelper, remoteCommands];
+export const corePlugins: CorePlugin[] = [messageLogger, platformIndicators, radialStatus, hideChatButtons, fakeNitro, pinDms, friendshipRanks, whosTyping, customTimestamps, timezones, lastActive, hideMessages, blockKeywords, downloadAttachments, whoReacted, clickableRoles, customFolderIcons, messageColors, roleColorEverywhere, showBadgesInChat, volumeBooster, voiceStats, betterCodeBlocks, fontLoader, fakeBadges, expandableBadges, disableCallIdle, distraHelper, remoteCommands, notifications];
 
 export const getCorePlugin = (id: string) => corePlugins.find(plugin => plugin.id === id);

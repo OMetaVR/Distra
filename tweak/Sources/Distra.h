@@ -59,6 +59,14 @@ NSDictionary *DSTTelemetryStats(void);
 /** The category a URL would be blocked under, or nil. */
 NSString *DSTTelemetryCategory(NSURL *url);
 
+#pragma mark - Local notifications (DSTNotifications.m)
+
+void DSTNotificationsInstall(void);
+void DSTNotificationsStatus(void (^done)(id result, NSString *error));
+void DSTNotificationsRequest(void (^done)(id result, NSString *error));
+void DSTNotificationsSetBackgroundGrace(BOOL enabled);
+void DSTNotificationsPost(NSDictionary *payload, void (^done)(id result, NSString *error));
+
 #pragma mark - Boot guard (DSTBootGuard.m)
 
 typedef NS_ENUM(NSInteger, DSTBootMode) {

@@ -316,6 +316,7 @@ static void DSTMigrateLegacySuite(NSUserDefaults *shared, NSString *suiteName) {
             return;
         }
         DSTTelemetryInstall();
+        DSTNotificationsInstall();
         [DSTDiagnostics.shared start];
         DSTWatchExtensionSignals();
         DSTLogNative(@"Distra tweak %s loaded (%@) into %@", DISTRA_TWEAK_VERSION, DSTIsJailbroken() ? @"jailbreak" : @"injected", NSBundle.mainBundle.bundleIdentifier);

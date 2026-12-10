@@ -105,6 +105,19 @@ static NSDictionary<NSString *, DSTHandler> *DSTHandlers(void) {
                 BOOL ok = url && !error && DSTWriteData([contents dataUsingEncoding:NSUTF8StringEncoding], url, &error);
                 done(NSNull.null, ok ? nil : error.localizedDescription);
             },
+            @"notify.status": ^(NSArray *args, DSTDone done) {
+                DSTNotificationsStatus(done);
+            },
+            @"notify.request": ^(NSArray *args, DSTDone done) {
+                DSTNotificationsRequest(done);
+            },
+            @"notify.backgroundGrace": ^(NSArray *args, DSTDone done) {
+                DSTNotificationsSetBackgroundGrace([DSTArg(args, 0) boolValue]);
+                done(NSNull.null, nil);
+            },
+            @"notify.post": ^(NSArray *args, DSTDone done) {
+                DSTNotificationsPost(DSTArg(args, 0), done);
+            },
             @"telemetry.stats": ^(NSArray *args, DSTDone done) {
                 done(DSTTelemetryStats(), nil);
             },
