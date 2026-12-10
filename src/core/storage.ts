@@ -7,7 +7,7 @@ import { useEffect, useReducer } from "react";
 import { logger } from "@/lib/logger";
 import { debounce } from "@/lib/utils";
 
-import { readJSON, writeJSON } from "./fs";
+import { fileExists, readFile, writeFile, writeJSON } from "./fs";
 
 export type StorageEvent = { type: "SET" | "DEL"; path: string[]; value?: unknown };
 type Listener = (event: StorageEvent) => void;
@@ -104,20 +104,48 @@ export interface StorageBackend<T = any> {
     set(data: T): void | Promise<void>;
 }
 
-/** Persists a JSON value at `path` (relative to Documents/Distra). */
+/** Reads and parses a JSON file; `undefined` when it doesn't exist. Throws when it isn't valid JSON. */
+async function readJSONText(path: string): Promise<{ value: any; text: string } | undefined> {
+    if (!await fileExists(path)) return undefined;
+    const text = await readFile(path);
+    return { value: JSON.parse(text), text };
+}
+
+/**
+ * Persists a JSON value at `path` (relative to Documents/Distra). The first save of a session
+ * keeps the file it replaces as `<path>.bak` (the last copy that loaded fine), and a file that
+ * no longer parses is loaded from that copy instead of being reset to the defaults.
+ */
 export function createFileBackend<T extends object>(path: string, defaults: T = {} as T): StorageBackend<T> {
+    const backupPath = `${path}.bak`;
+    let lastGood: string | undefined;
     return {
         async get() {
+            let stored: any;
             try {
-                const stored = await readJSON<T>(path);
-                // Top-level merge so keys added in newer versions get their defaults.
-                return Object.assign(structuredCloneSafe(defaults), stored);
+                const loaded = await readJSONText(path);
+                stored = loaded?.value;
+                lastGood = loaded?.text;
             } catch (e) {
-                logger.error(`Failed to read ${path}, using defaults`, e);
-                return structuredCloneSafe(defaults);
+                logger.error(`${path} is damaged; trying its last good copy`, e);
+                try {
+                    stored = (await readJSONText(backupPath))?.value;
+                    if (stored !== undefined) logger.warn(`Restored ${path} from ${backupPath}`);
+                } catch (backupError) {
+                    logger.error(`${backupPath} is damaged too; using defaults`, backupError);
+                }
             }
+            // Top-level merge so keys added in newer versions get their defaults.
+            return Object.assign(structuredCloneSafe(defaults), stored ?? {});
         },
-        set: data => writeJSON(path, data),
+        async set(data) {
+            if (lastGood !== undefined) {
+                const previous = lastGood;
+                lastGood = undefined;
+                await writeFile(backupPath, previous).catch(e => logger.warn(`Could not back up ${path}`, e));
+            }
+            await writeJSON(path, data);
+        },
     };
 }
 

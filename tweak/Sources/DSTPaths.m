@@ -49,16 +49,35 @@ BOOL DSTWriteData(NSData *data, NSURL *url, NSError **error) {
     return [data writeToURL:url options:NSDataWritingAtomic error:error];
 }
 
-NSDictionary *DSTReadJSONObject(NSURL *url) {
-    NSData *data = [NSData dataWithContentsOfURL:url];
+static NSURL *DSTBackupURL(NSURL *url) {
+    return [url URLByAppendingPathExtension:@"bak"];
+}
+
+static NSDictionary *DSTParseJSONObject(NSData *data) {
     if (!data) return nil;
     id object = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
     return [object isKindOfClass:NSDictionary.class] ? object : nil;
 }
 
+NSDictionary *DSTReadJSONObject(NSURL *url) {
+    NSData *data = [NSData dataWithContentsOfURL:url];
+    NSDictionary *object = DSTParseJSONObject(data);
+    if (object || !data) return object;
+    // The file is there but isn't valid JSON: fall back to the last good copy.
+    NSDictionary *backup = DSTParseJSONObject([NSData dataWithContentsOfURL:DSTBackupURL(url)]);
+    DSTLogNative(@"%@ is damaged; %@", url.lastPathComponent, backup ? @"using its last good copy" : @"no good copy, using defaults");
+    return backup;
+}
+
 BOOL DSTWriteJSONObject(id object, NSURL *url, NSError **error) {
     NSData *data = [NSJSONSerialization dataWithJSONObject:object options:NSJSONWritingPrettyPrinted error:error];
-    return data && DSTWriteData(data, url, error);
+    if (!data) return NO;
+    // Keep the file being replaced as the last good copy, if it is one.
+    NSData *current = [NSData dataWithContentsOfURL:url];
+    if (current && ![current isEqualToData:data] && DSTParseJSONObject(current)) {
+        [current writeToURL:DSTBackupURL(url) options:NSDataWritingAtomic error:nil];
+    }
+    return DSTWriteData(data, url, error);
 }
 
 BOOL DSTIsJailbroken(void) {

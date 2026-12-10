@@ -300,9 +300,23 @@ function defineDiscordModules(global, events) {
         const record = raw => ({ ...raw, toJS() { return { ...this }; } });
         const dispatcher = {
             _interceptors: [],
+            _subscriptions: new Map(),
             events: [],
+            subscribe(type, handler) {
+                const set = this._subscriptions.get(type) ?? new Set();
+                set.add(handler);
+                this._subscriptions.set(type, set);
+            },
+            unsubscribe(type, handler) {
+                this._subscriptions.get(type)?.delete(handler);
+            },
+            addInterceptor(interceptor) {
+                this._interceptors.push(interceptor);
+            },
             dispatch(event) {
                 this.events.push(event);
+                if (this._interceptors.some(interceptor => interceptor(event))) return;
+                for (const handler of this._subscriptions.get(event.type) ?? []) handler(event);
                 const messages = event.channelId ?? event.message?.channel_id;
                 switch (event.type) {
                     case "MESSAGE_CREATE":
@@ -409,7 +423,7 @@ function defineDiscordModules(global, events) {
  * Runs Distra, then a fake Discord bundle, in a fresh VM context.
  * Returns the context plus recorded events.
  */
-export function boot({ native = createNative(), loader = {}, fetchRoutes = {}, fetch: realFetch } = {}) {
+export function boot({ native = createNative(), loader = {}, fetchRoutes = {}, fetch: realFetch, globals = {} } = {}) {
     const events = [];
     // Like Hermes before Discord's bundle runs: no console and no timers yet.
     const context = vm.createContext({
@@ -436,6 +450,7 @@ export function boot({ native = createNative(), loader = {}, fetchRoutes = {}, f
         },
     });
     context.globalThis = context;
+    Object.assign(context, globals);
 
     // 1. Distra's bundle, evaluated first like the tweak does.
     vm.runInContext(readFileSync(path.join(root, "dist/distra.js"), "utf8"), context, { filename: "distra.js" });

@@ -20,6 +20,43 @@
 
 @end
 
+/** Set when a statement hit corruption; the next open checks the file and sets it aside if it's damaged. */
+static NSURL *DSTCorruptMarkerURL(NSString *name) {
+    return [[DSTRootURL() URLByAppendingPathComponent:@"db" isDirectory:YES] URLByAppendingPathComponent:[name stringByAppendingString:@".corrupt"]];
+}
+
+/** Moves a damaged database (and its WAL) to db/damaged/ so a fresh one can be created. */
+static void DSTSetDatabaseAside(NSString *name, NSString *path) {
+    NSURL *damaged = [[DSTRootURL() URLByAppendingPathComponent:@"db" isDirectory:YES] URLByAppendingPathComponent:@"damaged" isDirectory:YES];
+    [NSFileManager.defaultManager createDirectoryAtURL:damaged withIntermediateDirectories:YES attributes:nil error:nil];
+    NSString *stamp = [NSString stringWithFormat:@"%lld", (long long)NSDate.date.timeIntervalSince1970];
+    for (NSString *suffix in @[@"", @"-wal", @"-shm"]) {
+        NSString *source = [path stringByAppendingString:suffix];
+        if (![NSFileManager.defaultManager fileExistsAtPath:source]) continue;
+        NSURL *target = [damaged URLByAppendingPathComponent:[NSString stringWithFormat:@"%@-%@.sqlite%@", name, stamp, suffix]];
+        [NSFileManager.defaultManager moveItemAtURL:[NSURL fileURLWithPath:source] toURL:target error:nil];
+    }
+    DSTLogNative(@"Database %@ was damaged; moved it to db/damaged/ and started a new one", name);
+}
+
+/**
+ * Whether an open database is damaged: a cheap read normally, the full quick_check only after
+ * corruption was seen. Only corruption counts; a busy or locked file is not damaged.
+ */
+static BOOL DSTDatabaseDamaged(sqlite3 *handle, BOOL thorough) {
+    sqlite3_stmt *statement = NULL;
+    const char *sql = thorough ? "PRAGMA quick_check(1)" : "SELECT count(*) FROM sqlite_master";
+    int rc = sqlite3_prepare_v2(handle, sql, -1, &statement, NULL);
+    if (rc == SQLITE_OK) rc = sqlite3_step(statement);
+    BOOL damaged = (rc & 0xff) == SQLITE_CORRUPT || (rc & 0xff) == SQLITE_NOTADB;
+    if (rc == SQLITE_ROW && thorough) {
+        const unsigned char *result = sqlite3_column_text(statement, 0);
+        damaged = !result || strcmp((const char *)result, "ok") != 0;
+    }
+    sqlite3_finalize(statement);
+    return damaged;
+}
+
 static NSMutableDictionary<NSString *, DSTDatabase *> *DSTOpenDatabases(void) {
     static NSMutableDictionary *databases;
     static dispatch_once_t once;
@@ -42,11 +79,23 @@ static DSTDatabase *DSTDatabaseNamed(NSString *name, NSString **error) {
         NSString *path = [directory URLByAppendingPathComponent:[name stringByAppendingString:@".sqlite"]].path;
 
         sqlite3 *handle = NULL;
-        if (sqlite3_open_v2(path.fileSystemRepresentation, &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_NOMUTEX, NULL) != SQLITE_OK) {
-            *error = [NSString stringWithFormat:@"Could not open database: %s", handle ? sqlite3_errmsg(handle) : "unknown"];
-            if (handle) sqlite3_close_v2(handle);
-            return nil;
+        BOOL suspect = [NSFileManager.defaultManager fileExistsAtPath:DSTCorruptMarkerURL(name).path];
+        for (int attempt = 0; attempt < 2; attempt++) {
+            int rc = sqlite3_open_v2(path.fileSystemRepresentation, &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_NOMUTEX, NULL);
+            BOOL damaged = rc == SQLITE_OK ? DSTDatabaseDamaged(handle, suspect) : ((rc & 0xff) == SQLITE_CORRUPT || (rc & 0xff) == SQLITE_NOTADB);
+            if (rc == SQLITE_OK && !damaged) break;
+            if (!damaged || attempt == 1) {
+                *error = [NSString stringWithFormat:@"Could not open database: %s", handle ? sqlite3_errmsg(handle) : "unknown"];
+                if (handle) sqlite3_close_v2(handle);
+                return nil;
+            }
+            // Damaged: keep it for recovery, start over with an empty database.
+            sqlite3_close_v2(handle);
+            handle = NULL;
+            DSTSetDatabaseAside(name, path);
+            suspect = NO;
         }
+        [NSFileManager.defaultManager removeItemAtURL:DSTCorruptMarkerURL(name) error:nil];
         // Small, crash-safe defaults for a phone: WAL, incremental vacuum, modest cache.
         sqlite3_exec(handle, "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA auto_vacuum=INCREMENTAL; PRAGMA cache_size=-1024; PRAGMA foreign_keys=ON;", NULL, NULL, NULL);
         sqlite3_busy_timeout(handle, 2000);
@@ -144,6 +193,11 @@ static NSDictionary *DSTRun(DSTDatabase *database, NSString *sql, NSArray *param
     }
     if (step != SQLITE_DONE) {
         *error = @(sqlite3_errmsg(database.handle));
+        int code = sqlite3_errcode(database.handle) & 0xff;
+        if (code == SQLITE_CORRUPT || code == SQLITE_NOTADB) {
+            DSTLogNative(@"Database error suggests corruption (%@); it will be checked at the next launch", *error);
+            DSTWriteData([NSData data], [NSURL fileURLWithPath:[[NSString stringWithUTF8String:sqlite3_db_filename(database.handle, "main") ?: ""] stringByReplacingOccurrencesOfString:@".sqlite" withString:@".corrupt"]], nil);
+        }
         sqlite3_reset(statement);
         return nil;
     }

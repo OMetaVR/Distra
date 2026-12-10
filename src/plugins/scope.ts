@@ -22,13 +22,15 @@ export function registerPluginSource(sourceURL: string, pluginId: string) {
     sources.set(sourceURL.replace(/\s/g, "%20"), pluginId);
 }
 
-const FRAME_LOCATION = /\(([^()]*?)(?::\d+:\d+)?\)\s*$/;
+// "at fn (location:1:2)" (Hermes, V8) or "at location:1:2" (V8, anonymous functions).
+const FRAME_LOCATION = /^\s*at (?:.*\(([^()]*?)(?::\d+:\d+)?\)|([^\s()]+?)(?::\d+:\d+)?)\s*$/;
 
 /** The plugin whose evaluated code appears in `stack`, or undefined. `direct`: only if no Discord frame comes first. */
 export function pluginFromStack(stack: string | undefined, direct = false): string | undefined {
     if (!stack || !sources.size) return undefined;
     for (const line of stack.split("\n")) {
-        const location = FRAME_LOCATION.exec(line)?.[1];
+        const match = FRAME_LOCATION.exec(line);
+        const location = match?.[1] ?? match?.[2];
         if (location === undefined) continue;
         const id = sources.get(location);
         if (id) return id;
