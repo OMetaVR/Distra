@@ -1,8 +1,8 @@
 // What Distra Sync shares, and how each plugin's settings map to the shared format (docs/SYNC.md).
 
-import * as blockKeywords from "../blockkeywords/settings";
-import * as pinDms from "../pindms/settings";
-import * as timezones from "../timezones/settings";
+import * as blockKeywords from "@/plugins/core/blockkeywords/settings";
+import * as pinDms from "@/plugins/core/pindms/settings";
+import * as timezones from "@/plugins/core/timezones/settings";
 
 export interface SyncSection {
     id: string;

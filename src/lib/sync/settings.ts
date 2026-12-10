@@ -24,10 +24,15 @@ export const defaults: DistraSyncSettings = {
 
 export let settings: DistraSyncSettings = JSON.parse(JSON.stringify(defaults));
 
-export async function loadSettings() {
-    settings = await createFileStorage<DistraSyncSettings>("plugins/data/core-distrasync.json", defaults);
-    settings.gist = { ...defaults.gist, ...settings.gist };
-    settings.endpoint = { ...defaults.endpoint, ...settings.endpoint };
-    settings.enabled = { ...defaults.enabled, ...settings.enabled };
-    settings.localUpdatedAt ??= {};
+let loading: Promise<void> | undefined;
+
+/** Loads once (the service and the settings page share it). */
+export function loadSettings() {
+    return loading ??= (async () => {
+        settings = await createFileStorage<DistraSyncSettings>("plugins/data/core-distrasync.json", defaults);
+        settings.gist = { ...defaults.gist, ...settings.gist };
+        settings.endpoint = { ...defaults.endpoint, ...settings.endpoint };
+        settings.enabled = { ...defaults.enabled, ...settings.enabled };
+        settings.localUpdatedAt ??= {};
+    })();
 }

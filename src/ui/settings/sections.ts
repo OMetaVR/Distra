@@ -38,6 +38,12 @@ export function registerDistraSection() {
             render: () => import("@/ui/pages/ThemeLibrary"),
         },
         {
+            key: "DISTRA_SYNC",
+            title: () => "Sync",
+            icon: "RefreshIcon",
+            render: () => import("@/ui/pages/Sync"),
+        },
+        {
             key: "DISTRA_ICON_PACKS",
             title: () => "Icon Packs",
             icon: "PaintPaletteIcon",

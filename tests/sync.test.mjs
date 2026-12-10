@@ -1,4 +1,4 @@
-// Distra Sync's envelope and merge rules (src/plugins/core/distrasync/envelope.ts, docs/SYNC.md).
+// Distra Sync's envelope and merge rules (src/lib/sync/envelope.ts, docs/SYNC.md).
 
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -9,7 +9,7 @@ import { build } from "esbuild";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const { outputFiles } = await build({
-    entryPoints: [path.join(root, "src/plugins/core/distrasync/envelope.ts")],
+    entryPoints: [path.join(root, "src/lib/sync/envelope.ts")],
     bundle: true,
     write: false,
     format: "esm",

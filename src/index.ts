@@ -22,6 +22,8 @@ import { installBunnyGlobals } from "@/compat/bunny";
 import { installEnmityGlobals, loadEnmitySettings } from "@/compat/enmity";
 import { patchChatCommands, patchDiscordLinks } from "@/compat/native";
 import { installVendettaGlobals } from "@/compat/vendetta";
+import * as sync from "@/lib/sync";
+import { startSync } from "@/lib/sync";
 import * as pluginManager from "@/plugins/manager";
 import { patchSettings, registerSection } from "@/ui/settings";
 import { registerDistraSection } from "@/ui/settings/sections";
@@ -106,6 +108,7 @@ export async function start() {
     setTimeout(metro.endStartupLookups, STARTUP_LOOKUPS_MS);
     await step("plugin updates", pluginManager.updatePlugins);
     void step("ota check", ota.initOtaCheck);
+    if (!isSafeMode()) void step("sync", startSync);
 
     if (isSafeMode()) {
         setTimeout(() => showToast("Distra is in safe mode"), 2000);
@@ -133,6 +136,7 @@ function createGlobalApi() {
         chatBar: { register: registerChatBarButton, update: updateChatBar },
         themes,
         ota,
+        sync,
         settingsUI: { registerSection },
         native: { call: callNative },
         reload: reloadApp,

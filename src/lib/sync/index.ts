@@ -1,17 +1,16 @@
-// Distra Sync: keeps Pin DMs, Block Keywords and Timezones the same on Distra for iOS and Distra
-// Desktop (and between phones), through a file in a GitHub Gist or on your own server.
-// The format and merge rules are in docs/SYNC.md and ./envelope.ts.
+// Distra Sync (built in; Settings > Distra > Sync): keeps Pin DMs, Block Keywords and Timezones the
+// same on Distra for iOS and Distra Desktop (and between phones), through a file in a GitHub Gist or
+// on your own server. It does nothing until a backend is chosen. The format and merge rules are in
+// docs/SYNC.md and ./envelope.ts.
 
 import { subscribe } from "@/core/storage";
 import { Logger } from "@/lib/logger";
 import { ReactNative } from "@/metro/common";
 
-import { definePlugin } from "../types";
 import { currentBackend } from "./backends";
 import { type LocalSection, merge, parseEnvelope } from "./envelope";
 import { SECTIONS } from "./sections";
 import { loadSettings, settings } from "./settings";
-import SettingsPage from "./SettingsPage";
 
 const logger = new Logger("DistraSync");
 const SYNC_EVERY_MS = 5 * 60_000;
@@ -84,32 +83,38 @@ export function syncNow(): Promise<string> {
     })();
 }
 
-export default definePlugin({
-    id: "distra:distra-sync",
-    manifest: {
-        name: "Distra Sync",
-        description: "Keeps Pin DMs, Block Keywords and Timezones in sync with Distra Desktop and your other devices, through a GitHub Gist or your own server.",
-        authors: [{ name: "Distra" }],
-        version: "1.0.0",
-    },
-    async start() {
-        await loadSettings();
-        cleanups = [];
-        watch();
-        const timer = setInterval(() => {
-            if (ReactNative.AppState.currentState === "active" && currentBackend()) void syncNow().catch(() => { });
-        }, SYNC_EVERY_MS);
-        const appState = ReactNative.AppState.addEventListener("change", (state: string) => {
-            if (state === "active" && currentBackend()) void syncNow().catch(() => { });
-        });
-        cleanups.push(() => clearInterval(timer), () => appState.remove());
-        if (currentBackend()) setTimeout(() => void syncNow().catch(() => { }), 3000);
-    },
-    stop() {
+let started = false;
+
+/** Starts syncing (after Discord's UI is up). Safe to call once per launch. */
+export async function startSync() {
+    if (started) return;
+    started = true;
+    await loadSettings();
+    cleanups = [];
+    // Nothing runs until a backend is chosen (the settings page calls rewatch then).
+    if (!currentBackend()) return;
+    watch();
+    const timer = setInterval(() => {
+        if (ReactNative.AppState.currentState === "active" && currentBackend()) void syncNow().catch(() => { });
+    }, SYNC_EVERY_MS);
+    const appState = ReactNative.AppState.addEventListener("change", (state: string) => {
+        if (state === "active" && currentBackend()) void syncNow().catch(() => { });
+    });
+    cleanups.push(() => clearInterval(timer), () => appState.remove());
+    if (currentBackend()) setTimeout(() => void syncNow().catch(() => { }), 3000);
+}
+
+/** Re-reads which lists are synced (after the user toggles one). */
+let rewatchTimer: ReturnType<typeof setTimeout> | undefined;
+export function rewatch() {
+    // Debounced: called on every keystroke in the token and URL fields.
+    clearTimeout(rewatchTimer);
+    rewatchTimer = setTimeout(() => {
+        for (const cleanup of cleanups.splice(0)) cleanup();
         clearTimeout(changeTimer);
-        cleanups.forEach(cleanup => cleanup());
-        cleanups = [];
-    },
-    SettingsComponent: SettingsPage,
-    api: { syncNow, sections: SECTIONS, get settings() { return settings; } },
-});
+        started = false;
+        void startSync();
+    }, 1500);
+}
+
+export { SECTIONS as sections, settings };

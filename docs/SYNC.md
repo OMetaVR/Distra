@@ -1,6 +1,6 @@
 # Distra Sync format
 
-Distra for iOS (`src/plugins/core/distrasync`) and Distra Desktop (the `DistraSync` plugin) share
+Distra for iOS (`src/lib/sync`, Settings > Distra > Sync) and Distra Desktop (built-in `DistraSync`, Settings > Cloud) share
 settings through one JSON file, stored where the user chooses: a private GitHub Gist (file
 `distra-sync.json`) or any HTTPS URL that answers `GET` with the file (or 404 when there's none yet)
 and stores the body of a `PUT`, with an optional `Authorization: Bearer <token>`.
