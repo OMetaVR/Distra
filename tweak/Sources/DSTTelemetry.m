@@ -2,7 +2,8 @@
 // and without Distra's JS, because it sits under every NSURLSession Discord creates.
 //
 // Blocked: Discord's analytics endpoints (/api/vN/science, /api/vN/metrics[/v2], /api/vN/track),
-// crash/performance reporting to Sentry, AppsFlyer attribution, and Firebase/Crashlytics
+// crash/performance reporting to Sentry (directly, or through discord.com/error-reporting-proxy/),
+// AppsFlyer attribution, and Firebase/Crashlytics
 // reporting hosts. Everything else (the API, the gateway, media, voice) is untouched; WebSocket
 // and non-HTTP(S) requests are never looked at.
 //
@@ -50,6 +51,8 @@ NSString *DSTTelemetryCategory(NSURL *url) {
             analytics = [NSRegularExpression regularExpressionWithPattern:@"^/api(?:/v\\d+)?/(science|metrics(?:/v2)?|track)/?$" options:0 error:nil];
         });
         NSString *path = url.path ?: @"";
+        // Sentry's DSN points at Discord's own relay.
+        if ([path hasPrefix:@"/error-reporting-proxy/"]) return @"sentry (discord proxy)";
         NSTextCheckingResult *match = [analytics firstMatchInString:path options:0 range:NSMakeRange(0, path.length)];
         if (match) return [@"discord " stringByAppendingString:[path substringWithRange:[match rangeAtIndex:1]]];
     }

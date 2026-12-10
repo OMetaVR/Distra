@@ -215,7 +215,52 @@ NSDictionary *DSTAppGroupInfo(void) {
     };
 }
 
+/** The entitled group to use instead of `groupIdentifier` when the signer renamed it, or nil. */
+static NSString *DSTRemappedAppGroup(NSString *groupIdentifier) {
+    if (![groupIdentifier isKindOfClass:NSString.class] || ![groupIdentifier hasPrefix:@"group."]) return nil;
+    NSArray<NSString *> *entitled = DSTEntitledAppGroups(groupIdentifier);
+    if (!entitled.count || [entitled containsObject:groupIdentifier]) return nil;
+    NSString *best = entitled.firstObject;
+    // Only a group that is a renamed copy of the wanted one (SideStore appends the team id).
+    return [best.lowercaseString hasPrefix:groupIdentifier.lowercaseString] ? best : nil;
+}
+
+/**
+ * The app wrote the suite to its own preferences while the group wasn't remapped (Distra before
+ * 0.2): copy what's missing into the shared suite once, so the extensions see it right away.
+ */
+static void DSTMigrateLegacySuite(NSUserDefaults *shared, NSString *suiteName) {
+    if (DSTIsAppExtension() || [shared boolForKey:@"DSTSuiteMigrated"]) return;
+    NSString *path = [NSHomeDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"Library/Preferences/%@.plist", suiteName]];
+    NSDictionary *legacy = [NSDictionary dictionaryWithContentsOfFile:path];
+    NSUInteger copied = 0;
+    for (NSString *key in legacy) {
+        if ([shared objectForKey:key] == nil) {
+            [shared setObject:legacy[key] forKey:key];
+            copied++;
+        }
+    }
+    [shared setBool:YES forKey:@"DSTSuiteMigrated"];
+    DSTLogNative(@"Defaults suite %@ is shared now; copied %lu existing value(s)", suiteName, (unsigned long)copied);
+}
+
 %group AppGroups
+
+// Discord hands the Share extension its login through NSUserDefaults(suiteName: "group.com.hammerandchisel.discord").
+// When the signer renamed the group, that suite would be private to each process; use the granted one.
+%hook NSUserDefaults
+
+- (instancetype)initWithSuiteName:(NSString *)suiteName {
+    NSString *remapped = DSTRemappedAppGroup(suiteName);
+    if (!remapped) return %orig;
+    NSUserDefaults *defaults = %orig(remapped);
+    static dispatch_once_t logged;
+    dispatch_once(&logged, ^{ DSTExtensionLog([NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:remapped], [NSString stringWithFormat:@"defaults suite %@ -> %@", suiteName, remapped]); });
+    if (defaults) DSTMigrateLegacySuite(defaults, suiteName);
+    return defaults;
+}
+
+%end
 
 %hook NSFileManager
 

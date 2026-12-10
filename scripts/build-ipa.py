@@ -130,7 +130,9 @@ def patch_info_plist(app: Path, alt_icons: list[str], distra_version: str) -> No
 
 # App extensions that need Distra loaded too: the screen-share extension reaches the app through the
 # shared app group container, which the tweak remaps when a signer renamed the group (tweak/Sources/Tweak.x).
-EXTENSIONS_WITH_DISTRA = ["BroadcastUpload.appex"]
+# Extensions that need Distra's App Group remapping: screen sharing, and the share sheet (it gets the
+# login and shared files through the App Group).
+EXTENSIONS_WITH_DISTRA = ["BroadcastUpload.appex", "Share.appex"]
 # cyan puts the tweak in the app's Frameworks; extensions live in PlugIns/<name>.appex.
 EXTENSION_DYLIB = "@executable_path/../../Frameworks/Distra.dylib"
 
