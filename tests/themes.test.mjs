@@ -30,7 +30,7 @@ const { outputFiles } = await build({
 });
 const { describeTheme, parseTheme, deriveIconColors, normalizeColor, withOpacity, LIBRARY } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 
-const tokens = new Set(JSON.parse(fs.readFileSync(path.join(root, "tests/fixtures/semantic-tokens-348.json"), "utf8")));
+const tokens = new Set(JSON.parse(fs.readFileSync(path.join(root, "tests/fixtures/semantic-tokens-354.json"), "utf8")));
 const ctx = (base = "darker", explicitBase = false) => ({ tokens, rawColor: name => ({ BRAND_500: "#5865f2" })[name], base, explicitBase });
 const library = id => LIBRARY.find(entry => entry.id === id).manifest;
 
