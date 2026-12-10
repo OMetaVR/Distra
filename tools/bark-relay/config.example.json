@@ -1,0 +1,17 @@
+{
+    "tokenFile": "/home/you/.config/distra/discord-token",
+    "bark": {
+        "server": "https://api.day.app",
+        "deviceKey": "YOUR_BARK_DEVICE_KEY",
+        "urlTemplate": "discord://-/channels/{guild}/{channel}",
+        "group": "Discord",
+        "showContent": true
+    },
+    "notify": {
+        "dms": true,
+        "mentions": true,
+        "roles": true,
+        "everyone": false,
+        "quietWhilePhoneOpen": true
+    }
+}
