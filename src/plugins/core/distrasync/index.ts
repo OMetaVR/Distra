@@ -111,5 +111,5 @@ export default definePlugin({
         cleanups = [];
     },
     SettingsComponent: SettingsPage,
-    api: { syncNow, get settings() { return settings; } },
+    api: { syncNow, sections: SECTIONS, get settings() { return settings; } },
 });
