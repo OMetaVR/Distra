@@ -28,9 +28,14 @@ export const defaults: PinDmsSettings = {
 
 export let settings: PinDmsSettings = { ...defaults, categories: {} };
 
-export async function loadSettings() {
-    settings = await createFileStorage<PinDmsSettings>("plugins/data/core-pindms.json", defaults);
-    settings.categories ??= {};
+let loading: Promise<void> | undefined;
+
+/** Loads once; Distra Sync and the plugin share the same storage. */
+export function loadSettings() {
+    return loading ??= (async () => {
+        settings = await createFileStorage<PinDmsSettings>("plugins/data/core-pindms.json", defaults);
+        settings.categories ??= {};
+    })();
 }
 
 /** Category colours offered when creating one (Discord's role colour swatches). */

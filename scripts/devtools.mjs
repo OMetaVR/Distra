@@ -96,6 +96,8 @@ function flushToPollers() {
 const isLocal = request => ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(request.socket.remoteAddress)
     && !request.headers["x-forwarded-for"] && !request.headers["tailscale-user-login"];
 
+const devSync = new Map();
+
 createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", "http://localhost");
     if (!isLocal(request) && process.env.DEVTOOLS_TRACE !== "0") console.log(`${new Date().toLocaleTimeString()} ${request.method} ${url.pathname} from ${request.headers["x-forwarded-for"] ?? request.socket.remoteAddress}`);
@@ -109,6 +111,22 @@ createServer(async (request, response) => {
             if (!existsSync(file)) return json(response, 404, { error: `no ${url.pathname.slice(1)}; run pnpm build` });
             response.writeHead(200, { "Content-Type": served, "Cache-Control": "no-store" });
             return response.end(readFileSync(file));
+        }
+
+        // A throwaway Distra Sync backend for testing ("Your own server" with URL <server>/dev-sync/<name>
+        // and the devtools token as bearer token). In memory only: gone when the server restarts.
+        if (url.pathname.startsWith("/dev-sync/") && (request.method === "GET" || request.method === "PUT")) {
+            if (request.headers.authorization !== `Bearer ${token}`) return json(response, 401, { error: "bad token" });
+            const name = url.pathname.slice("/dev-sync/".length);
+            if (request.method === "GET") {
+                if (!devSync.has(name)) return json(response, 404, { error: "empty" });
+                response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+                return response.end(devSync.get(name));
+            }
+            const chunks = [];
+            for await (const chunk of request) chunks.push(chunk);
+            devSync.set(name, Buffer.concat(chunks).toString("utf8"));
+            return json(response, 200, { ok: true });
         }
 
         // Files built-in plugins load from the repository (builtin-plugins/assets), for testing before they're pushed.

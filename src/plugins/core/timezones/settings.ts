@@ -32,7 +32,12 @@ export const defaults: TimezoneSettings = {
 
 export let settings: TimezoneSettings = { ...defaults, zones: {} };
 
-export async function loadSettings() {
-    settings = await createFileStorage<TimezoneSettings>("plugins/data/core-timezones.json", defaults);
-    settings.zones ??= {};
+let loading: Promise<void> | undefined;
+
+/** Loads once; Distra Sync and the plugin share the same storage. */
+export function loadSettings() {
+    return loading ??= (async () => {
+        settings = await createFileStorage<TimezoneSettings>("plugins/data/core-timezones.json", defaults);
+        settings.zones ??= {};
+    })();
 }

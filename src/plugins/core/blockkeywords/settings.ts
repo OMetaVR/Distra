@@ -26,7 +26,12 @@ export const defaults: BlockKeywordsSettings = {
 
 export let settings: BlockKeywordsSettings = { ...defaults, keywords: [] };
 
-export async function loadSettings() {
-    settings = await createFileStorage<BlockKeywordsSettings>("plugins/data/core-blockkeywords.json", defaults);
-    if (!Array.isArray(settings.keywords)) settings.keywords = [];
+let loading: Promise<void> | undefined;
+
+/** Loads once; Distra Sync and the plugin share the same storage. */
+export function loadSettings() {
+    return loading ??= (async () => {
+        settings = await createFileStorage<BlockKeywordsSettings>("plugins/data/core-blockkeywords.json", defaults);
+        if (!Array.isArray(settings.keywords)) settings.keywords = [];
+    })();
 }
