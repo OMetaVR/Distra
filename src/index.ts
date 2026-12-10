@@ -114,6 +114,7 @@ export async function start() {
     // Tell the tweak this launch survived, resetting its crash-loop counter.
     setTimeout(() => {
         if (!isForeignLoader) callNative("boot.markStable").catch(e => logger.warn("Could not mark launch stable", e));
+        pluginManager.markLaunchStable();
     }, STABLE_AFTER_MS);
 }
 

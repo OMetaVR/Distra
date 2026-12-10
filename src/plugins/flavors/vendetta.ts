@@ -9,6 +9,7 @@ import { Logger } from "@/lib/logger";
 
 import { evaluate, fetchJSON, fetchText, resolveUrl } from "../fetch";
 import { pluginDataPath } from "../paths";
+import { createTimerScope, registerPluginSource, TIMER_PARAMS, timerArgs } from "../scope";
 import type { FlavorAdapter, PluginManifest } from "../types";
 
 // The old Vendetta proxy domain moved; keep installs from it working.
@@ -124,8 +125,11 @@ export const vendettaFlavor: FlavorAdapter = {
             logger,
         };
 
-        const factory = evaluate<(vendetta: unknown) => unknown>(`vendetta=>{return ${code}}`, record.id);
-        const raw = factory(pluginApi);
+        // Timers are scoped (shadowed inside the plugin's code) so stopping it clears them.
+        const timers = createTimerScope();
+        registerPluginSource(record.id, record.id);
+        const factory = evaluate<(...args: unknown[]) => unknown>(`(vendetta,${TIMER_PARAMS})=>{return ${code}}`, record.id);
+        const raw = factory(pluginApi, ...timerArgs(timers));
         const result = typeof raw === "function" ? raw() : raw;
         const exports: VendettaPluginExports = result?.default ?? result ?? {};
 
@@ -136,6 +140,7 @@ export const vendettaFlavor: FlavorAdapter = {
                     exports.onUnload?.();
                 } finally {
                     patcher.unpatchAll();
+                    timers.dispose();
                 }
             },
             SettingsComponent: exports.settings,

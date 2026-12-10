@@ -2,6 +2,7 @@
 // `globalThis.modules` at import time: this file is imported before Discord's
 // bundle has defined any module.
 
+import { isErrorGuardInstalled, whileSilenced } from "@/core/errorGuard";
 import { instead } from "spitroast";
 
 import type { ModuleID, ModuleRecord, ModuleRegistry } from "./types";
@@ -195,12 +196,13 @@ export function requireModule(id: ModuleID): any {
         return record.publicModule.exports;
     }
 
+    // Before the guard is installed, swap the handler out instead.
     const errorUtils = (globalThis as any).ErrorUtils;
-    const originalHandler = errorUtils?.getGlobalHandler?.();
-    errorUtils?.setGlobalHandler?.(() => { });
+    const originalHandler = isErrorGuardInstalled() ? undefined : errorUtils?.getGlobalHandler?.();
+    if (originalHandler) errorUtils.setGlobalHandler(() => { });
 
     try {
-        const exports = metroRequire(id);
+        const exports = whileSilenced(() => metroRequire(id));
         if (isBadExports(exports)) {
             blacklistModule(id);
             return undefined;

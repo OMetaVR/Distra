@@ -5,17 +5,22 @@
 import { callNative } from "@/core/bridge";
 import { isSafeMode, loader } from "@/core/loader";
 import { reloadApp } from "@/core/native";
+import { setFatalErrorBlame } from "@/core/errorGuard";
 import { readFile, removeFile, writeFile } from "@/core/fs";
 import { createFileStorage, createProxy, type StorageEvent, subscribe } from "@/core/storage";
 import { Logger } from "@/lib/logger";
 import { errorToString } from "@/lib/utils";
+import { findByProps } from "@/metro";
+import { showToast } from "@/ui/toasts";
 
 import { corePlugins, getCorePlugin } from "./core";
 import { aliucordFlavor, enmityFlavor } from "./flavors/enmity";
 import { bunnyFlavor } from "./flavors/bunny";
 import { distraFlavor } from "./flavors/distra";
 import { vendettaFlavor } from "./flavors/vendetta";
+import * as blame from "./blame";
 import { fetchText } from "./fetch";
+import { closeScope, installFluxTracking, openScope } from "./scope";
 import { pluginCodePath as codePath, pluginDataPath } from "./paths";
 import type { BuiltinInfo, FlavorAdapter, PluginFlavor, PluginInstance, PluginManifest, PluginRecord } from "./types";
 
@@ -115,6 +120,7 @@ export async function startPlugin(id: string) {
     }
 
     const started = Date.now();
+    openScope(id);
     try {
         const core = record.builtin?.core ? getCorePlugin(id) : undefined;
         let instance: PluginInstance;
@@ -131,6 +137,8 @@ export async function startPlugin(id: string) {
     } catch (e) {
         record.error = errorToString(e);
         logger.error(`Failed to start ${record.manifest.name}`, e);
+        // Whatever it set up before throwing.
+        closeScope(id);
         throw e;
     }
 }
@@ -144,6 +152,18 @@ export async function stopPlugin(id: string) {
     } catch (e) {
         logger.error(`Error while stopping ${getRecord(id)?.manifest.name ?? id}`, e);
     }
+    // Patches, Flux subscriptions, commands and timers its own stop/onUnload left behind.
+    const leftovers = closeScope(id);
+    if (leftovers) logger.info(`Cleaned up ${leftovers} thing(s) ${getRecord(id)?.manifest.name ?? id} left behind`);
+}
+
+/** Turns a plugin off on Distra's own initiative (it crashed), saying why on its page. */
+function turnOffBroken(id: string, reason: string) {
+    const record = getRecord(id);
+    if (!record) return;
+    setEnabled(record, false);
+    record.error = reason;
+    void stopPlugin(id);
 }
 
 function setEnabled(record: PluginRecord, enabled: boolean) {
@@ -155,6 +175,7 @@ export async function enablePlugin(id: string) {
     const record = getRecord(id);
     if (!record) return;
     setEnabled(record, true);
+    blame.noteEnabled(id);
     await startPlugin(id).catch(() => setEnabled(record, false));
 }
 
@@ -175,12 +196,14 @@ export async function disablePlugin(id: string) {
     const record = getRecord(id);
     if (!record) return;
     setEnabled(record, false);
+    blame.forget(id);
     await stopPlugin(id);
 }
 
 export async function uninstallPlugin(id: string) {
     if (!plugins[id]) throw new Error("Built-in plugins can't be uninstalled; disable them instead");
     await stopPlugin(id);
+    blame.forget(id);
     delete plugins[id];
     await removeFile(codePath(id)).catch(() => { });
     await removeFile(pluginDataPath(id)).catch(() => { });
@@ -295,10 +318,40 @@ export async function initPlugins() {
         return;
     }
 
+    blame.initBlame(turnOffBroken, message => showToast(message));
+    setFatalErrorBlame((id, error) => blame.blameFatal(id, getRecord(id)?.manifest.name ?? id, error));
+    try {
+        installFluxTracking(findByProps("_interceptors", "dispatch"));
+    } catch (e) {
+        logger.warn("Flux tracking unavailable", e);
+    }
+
+    // After a crash loop the tweak names suspects to leave off for this launch.
+    const quarantined = blame.quarantined().map(getRecord).filter((record): record is PluginRecord => !!record?.enabled);
+    for (const record of quarantined) {
+        setEnabled(record, false);
+        record.error = "Turned off automatically: Discord kept crashing right after it started";
+    }
+
     const enabled = [...Object.values(plugins), ...Object.values(builtins)].filter(p => p.enabled);
+    await blame.beginStartup(enabled.map(record => record.id));
     await prefetchBuiltinCode(enabled.filter(record => record.builtin && !record.builtin.core).map(record => record.id));
-    await Promise.allSettled(enabled.map(record => startPlugin(record.id)));
+    const failed: string[] = [];
+    await Promise.allSettled(enabled.map(record => startPlugin(record.id).catch(e => {
+        failed.push(blame.blameStartFailure(record.id, record.manifest.name, e));
+        setEnabled(record, false);
+    })));
+    blame.endStartup();
+
+    const turnedOff = [...quarantined.map(record => record.manifest.name), ...failed];
+    if (turnedOff.length) {
+        logger.warn(`Turned off at launch: ${turnedOff.join(", ")}`);
+        setTimeout(() => showToast(`Distra turned off ${turnedOff.length === 1 ? turnedOff[0] : `${turnedOff.length} plugins`} because ${turnedOff.length === 1 ? "it" : "they"} crashed. See Settings > Plugins.`), 3000);
+    }
 }
+
+/** A launch stayed up: plugins turned on before it are no longer crash suspects. */
+export const markLaunchStable = () => blame.markStable();
 
 /** Updates installed plugins that allow it, restarting the running ones that changed. */
 export async function updatePlugins() {

@@ -70,6 +70,8 @@ typedef NS_ENUM(NSInteger, DSTBootMode) {
 @property (nonatomic, readonly) DSTBootMode mode;
 @property (nonatomic, readonly, copy) NSString *safeModeReason;
 @property (nonatomic, readonly) NSInteger failedBoots;
+/** Plugin ids to turn off this launch, the suspects of a crash loop (empty normally). */
+@property (nonatomic, readonly, copy) NSArray<NSString *> *quarantine;
 @end
 
 #pragma mark - Loader (DSTLoader.m)

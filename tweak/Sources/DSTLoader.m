@@ -94,6 +94,7 @@ BOOL DSTSetLoaderConfig(NSDictionary *config, NSError **error) {
             @"enabled": @(safeMode),
             @"reason": safeMode && guard.safeModeReason ? guard.safeModeReason : NSNull.null,
             @"failedBoots": @(guard.failedBoots),
+            @"quarantine": guard.quarantine ?: @[],
         },
         @"config": config,
         @"bundle": @{ @"source": source, @"version": version, @"pending": @(pending) },

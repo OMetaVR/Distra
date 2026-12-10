@@ -13,6 +13,7 @@ import { inSection } from "@/lib/commands";
 
 import { evaluate, fetchJSON, fetchText, resolveUrl } from "../fetch";
 import { pluginDataPath } from "../paths";
+import { createTimerScope, registerPluginSource, TIMER_PARAMS, timerArgs } from "../scope";
 import type { FlavorAdapter, PluginManifest } from "../types";
 
 interface BunnyPluginInstance {
@@ -57,15 +58,23 @@ export const bunnyFlavor: FlavorAdapter = {
             },
         };
 
-        const factory = evaluate<(bunny: unknown, definePlugin: (p: BunnyPluginInstance) => BunnyPluginInstance) => any>(
-            `(bunny,definePlugin)=>{${code};return plugin?.default ?? plugin;}`,
+        const timers = createTimerScope();
+        registerPluginSource(`bunny-plugin/${record.id}`, record.id);
+        const factory = evaluate<(bunny: unknown, definePlugin: (p: BunnyPluginInstance) => BunnyPluginInstance, ...timers: unknown[]) => any>(
+            `(bunny,definePlugin,${TIMER_PARAMS})=>{${code};return plugin?.default ?? plugin;}`,
             `bunny-plugin/${record.id}`,
         );
-        const instance: BunnyPluginInstance = factory(bunny, p => p) ?? {};
+        const instance: BunnyPluginInstance = factory(bunny, p => p, ...timerArgs(timers)) ?? {};
 
         instance.start?.();
         return {
-            stop: () => instance.stop?.(),
+            stop: () => {
+                try {
+                    instance.stop?.();
+                } finally {
+                    timers.dispose();
+                }
+            },
             SettingsComponent: instance.SettingsComponent,
         };
     },

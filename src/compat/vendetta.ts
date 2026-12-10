@@ -9,7 +9,7 @@ import { findAssetId, getAssetById } from "@/lib/assets";
 import { registerCommand, unregisterCommand } from "@/lib/commands";
 import { proxyLazy, unwrapLazy } from "@/lib/lazy";
 import { Logger } from "@/lib/logger";
-import { after, before, instead } from "@/lib/patcher";
+import { trackedPatcher } from "@/plugins/scope";
 import { findInReactTree, findInTree } from "@/lib/utils";
 import * as metro from "@/metro";
 import * as common from "@/metro/common";
@@ -151,7 +151,7 @@ export function createVendettaObject() {
 
     return {
         version: `distra-${DISTRA_VERSION}`,
-        patcher: { before, after, instead },
+        patcher: trackedPatcher,
         metro: metroApi,
         constants: {
             DISCORD_SERVER: "https://discord.gg/n9QQ4XhhJP",

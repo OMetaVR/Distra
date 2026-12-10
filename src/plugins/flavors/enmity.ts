@@ -4,6 +4,7 @@
 import { captureRegistrations, enmityCommands, enmityPatcher, type EnmityPlugin, makeSettingsStore, withLookupOwner } from "@/compat/enmity";
 
 import { evaluate, fetchText } from "../fetch";
+import { registerPluginSource } from "../scope";
 import type { FlavorAdapter, PluginFlavor, PluginManifest } from "../types";
 
 /** Pulls `name`/`description`/`version` out of the source without running it. */
@@ -30,6 +31,7 @@ function createFlavor(flavor: PluginFlavor, label: string): FlavorAdapter {
         async start(record, code) {
             let plugin: EnmityPlugin | undefined;
             const release = captureRegistrations(registered => void (plugin ??= registered));
+            registerPluginSource(`${flavor}-plugin/${record.id}`, record.id);
             try {
                 withLookupOwner(record.manifest.name, () => evaluate(code, `${flavor}-plugin/${record.id}`));
             } finally {

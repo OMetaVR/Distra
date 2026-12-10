@@ -9,6 +9,7 @@
 // the Built-In group into one group per name, placed just before it, each with its own descriptor
 // (the header). Commands in other groups (Frequently Used) are left where they are.
 
+import { trackCaller } from "@/plugins/scope";
 import { logger } from "@/lib/logger";
 import { corePatcher } from "@/lib/patcher";
 import { isLocalOnly, sendLocalMessage } from "@/lib/localMessage";
@@ -164,7 +165,8 @@ export function registerCommand(command: Command): () => void {
     };
 
     registered.push(command);
-    return () => unregisterCommand(command.id!);
+    // Tracked for the plugin registering it, so it goes away when the plugin stops.
+    return trackCaller(() => unregisterCommand(command.id!));
 }
 
 /** Removes a command by id (or name). */
