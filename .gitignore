@@ -21,3 +21,4 @@ tools/promo/frame.png
 
 # Local-only notes and planning docs
 *.local.md
+__pycache__/
