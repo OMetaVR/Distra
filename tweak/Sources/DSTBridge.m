@@ -105,6 +105,14 @@ static NSDictionary<NSString *, DSTHandler> *DSTHandlers(void) {
                 BOOL ok = url && !error && DSTWriteData([contents dataUsingEncoding:NSUTF8StringEncoding], url, &error);
                 done(NSNull.null, ok ? nil : error.localizedDescription);
             },
+            @"telemetry.stats": ^(NSArray *args, DSTDone done) {
+                done(DSTTelemetryStats(), nil);
+            },
+            @"telemetry.check": ^(NSArray *args, DSTDone done) {
+                NSString *url = DSTArg(args, 0);
+                NSURL *parsed = [url isKindOfClass:NSString.class] ? [NSURL URLWithString:url] : nil;
+                done(parsed ? (DSTTelemetryCategory(parsed) ?: NSNull.null) : NSNull.null, nil);
+            },
             @"fs.exists": ^(NSArray *args, DSTDone done) {
                 NSError *error;
                 NSURL *url = DSTResolvePath(DSTArg(args, 0), &error);

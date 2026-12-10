@@ -49,6 +49,16 @@ NSError *DSTError(NSString *message);
 NSDictionary *DSTLoaderConfig(void);
 BOOL DSTSetLoaderConfig(NSDictionary *config, NSError **error);
 
+#pragma mark - Telemetry blocking (DSTTelemetry.m)
+
+void DSTTelemetryInstall(void);
+/** Re-reads "blockTelemetry" from loader.json. */
+void DSTTelemetryReloadConfig(void);
+/** { enabled, total, blocked: { category: count } } for this launch. */
+NSDictionary *DSTTelemetryStats(void);
+/** The category a URL would be blocked under, or nil. */
+NSString *DSTTelemetryCategory(NSURL *url);
+
 #pragma mark - Boot guard (DSTBootGuard.m)
 
 typedef NS_ENUM(NSInteger, DSTBootMode) {

@@ -11,7 +11,7 @@ export interface LoaderPayload {
     installType?: "jailbreak" | "livecontainer" | "ipa";
     bridge: { module: string; method: string; key: string };
     discord: { version: string; build: string; bundleId: string };
-    safeMode: { enabled: boolean; reason: "user" | "crash-loop" | null; failedBoots: number };
+    safeMode: { enabled: boolean; reason: "user" | "crash-loop" | null; failedBoots: number; quarantine?: string[] };
     config: LoaderConfig;
     /** Where the running bundle came from. */
     bundle: { source: "embedded" | "ota" | "custom-url"; version: string; pending?: boolean };
@@ -27,6 +27,8 @@ export interface LoaderConfig {
     showSuccessBanner: boolean;
     /** Connects to `pnpm devtools` on a development machine (src/core/devtools.ts). */
     remoteDebugger?: { enabled: boolean; url: string };
+    /** Native telemetry blocking (tweak/Sources/DSTTelemetry.m); applies immediately. */
+    blockTelemetry?: boolean;
 }
 
 declare global {

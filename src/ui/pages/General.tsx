@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useState } from "react";
 import { ScrollView } from "react-native";
 
+import { callNative } from "@/core/bridge";
 import { loader } from "@/core/loader";
 import { reloadApp } from "@/core/native";
 import { checkForOtaUpdate, clearOtaUpdate, getCachedOtaStatus, onOtaChange, otaChannel, refreshOtaStatus } from "@/core/ota";
@@ -27,11 +28,42 @@ function installTypeLabel(): string {
     return "Injected IPA";
 }
 
+interface TelemetryStats {
+    enabled: boolean;
+    total: number;
+    blocked: Record<string, number>;
+}
+
+/** Blocked-request counts from the tweak; null when its version doesn't block telemetry. */
+function useTelemetryStats(): TelemetryStats | null | undefined {
+    const [stats, setStats] = useState<TelemetryStats | null | undefined>(undefined);
+    useEffect(() => {
+        let active = true;
+        const load = () => callNative<TelemetryStats>("telemetry.stats").then(value => active && setStats(value), () => active && setStats(null));
+        void load();
+        const timer = setInterval(load, 3000);
+        return () => {
+            active = false;
+            clearInterval(timer);
+        };
+    }, []);
+    return stats;
+}
+
+function telemetrySummary(stats: TelemetryStats | null | undefined, enabled: boolean): string {
+    const what = "Stops Discord's analytics, Sentry crash reports and AppsFlyer/Firebase tracking at the network level, even in safe mode.";
+    if (stats === null) return `${what} Needs a newer Distra tweak (reinstall the latest IPA).`;
+    if (!enabled || !stats) return what;
+    const top = Object.entries(stats.blocked).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, count]) => `${name} ${count}`).join(", ");
+    return `${what} Blocked ${stats.total} request${stats.total === 1 ? "" : "s"} since launch${top ? ` (${top})` : ""}.`;
+}
+
 export default function General() {
     useProxy(settings);
     useProxy(loaderConfig);
     const [, rerender] = useReducer((n: number) => n + 1, 0);
     const [checking, setChecking] = useState(false);
+    const telemetry = useTelemetryStats();
 
     useEffect(() => {
         void refreshOtaStatus();
@@ -162,6 +194,17 @@ export default function General() {
                         label="Reload Discord"
                         icon={<Icon name="RetryIcon" />}
                         onPress={() => reloadWithConfirm("Restarts Discord's JavaScript without closing the app.")}
+                    />
+                </TableRowGroup>
+
+                <TableRowGroup title="Privacy">
+                    <TableSwitchRow
+                        label="Block telemetry"
+                        subLabel={telemetrySummary(telemetry, loaderConfig.blockTelemetry ?? false)}
+                        icon={<Icon name="EyeSlashIcon" />}
+                        disabled={telemetry === null}
+                        value={loaderConfig.blockTelemetry ?? false}
+                        onValueChange={(value: boolean) => void (loaderConfig.blockTelemetry = value)}
                     />
                 </TableRowGroup>
 

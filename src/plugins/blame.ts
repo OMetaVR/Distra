@@ -40,7 +40,7 @@ function save() {
 
 /** Plugin ids the tweak turned off for this launch after a crash loop. */
 export const quarantined = (): string[] => {
-    const list = (loader.safeMode as any).quarantine;
+    const list = loader.safeMode.quarantine;
     return Array.isArray(list) ? list.filter((id: unknown) => typeof id === "string") : [];
 };
 

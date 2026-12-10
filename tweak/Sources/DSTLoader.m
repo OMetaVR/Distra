@@ -22,6 +22,7 @@ static NSDictionary *DSTDefaultLoaderConfig(void) {
         @"ota": @{ @"enabled": @YES, @"channel": @"stable" },
         @"safeMode": @NO,
         @"showSuccessBanner": @NO,
+        @"blockTelemetry": @NO,
     };
 }
 
@@ -38,7 +39,9 @@ BOOL DSTSetLoaderConfig(NSDictionary *config, NSError **error) {
         if (error) *error = DSTError(@"Loader config must be an object");
         return NO;
     }
-    return DSTWriteJSONObject(config, DSTLoaderConfigURL(), error);
+    BOOL ok = DSTWriteJSONObject(config, DSTLoaderConfigURL(), error);
+    DSTTelemetryReloadConfig();
+    return ok;
 }
 
 #pragma mark - Loader

@@ -270,6 +270,7 @@ NSDictionary *DSTAppGroupInfo(void) {
             DSTExtensionLog(container, [NSString stringWithFormat:@"loaded; entitled %@", DSTEntitledAppGroups(@"group.com.hammerandchisel.discord")]);
             return;
         }
+        DSTTelemetryInstall();
         [DSTDiagnostics.shared start];
         DSTWatchExtensionSignals();
         DSTLogNative(@"Distra tweak %s loaded (%@) into %@", DISTRA_TWEAK_VERSION, DSTIsJailbroken() ? @"jailbreak" : @"injected", NSBundle.mainBundle.bundleIdentifier);
