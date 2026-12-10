@@ -22,9 +22,9 @@ device.
 1. Start the dev server on your computer: `pnpm devtools`. It serves `dist/` and a remote debugger
    on port 4041, protected by the token in `dist/.devtools-token`.
 2. Make the server reachable from the phone (same network, or Tailscale `serve`).
-3. In Discord, open Settings > Distra > Developer. Point **Custom load URL** at
-   `https://<your server>/distra.js`, and turn on the remote debugger with
-   `https://<your server>/?token=<token>`.
+3. In Discord, turn on Settings > Distra > Developer settings, then open the Developer page. Turn
+   on **Load from custom URL** with the bundle URL `https://<your server>/distra.js`, and
+   **Connect to remote debugger** with `https://<your server>/?token=<token>`.
 4. From the computer:
 
    ```sh
@@ -39,7 +39,7 @@ device.
 Each launch has to stay up for 15 seconds to count as stable. Reload faster than that a few times in
 a row and the boot guard starts Distra in safe mode, as it would for a real crash loop.
 
-Turn **Custom load URL** off when you're done. Otherwise the phone keeps loading from your computer.
+Turn **Load from custom URL** off when you're done. Otherwise the phone keeps loading from your computer.
 
 ## Native changes
 
