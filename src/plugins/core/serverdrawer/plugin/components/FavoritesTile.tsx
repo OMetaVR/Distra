@@ -1,7 +1,8 @@
+import { findByFilePath } from "@/metro";
 import React from "react";
 import { View, Text, Pressable, Image, StyleSheet } from "react-native";
-import { getAssetIDByName } from "@vendetta/ui/assets";
-import { findByProps, findByStoreName } from "@vendetta/metro";
+import { getAssetIDByName } from "../../api";
+import { findByProps, findByStoreName } from "../../api";
 
 import { ICON, RADIUS } from "../utils/metrics";
 import { Themes, useTokenColor } from "../utils/theme";
@@ -9,7 +10,7 @@ import { Themes, useTokenColor } from "../utils/theme";
 // Discord's Favorites "server" (a virtual guild holding the channels you favourited), which newer
 // Discord versions show under the DMs button in the server rail. Found by file path through Distra's
 // Bunny API, as hideGuildsBar does; Discord versions without Favorites have none of these modules.
-const byPath = (path: string) => (globalThis as any).bunny?.metro?.findByFilePath?.(path, false);
+const byPath = (path: string) => findByFilePath(path, false);
 const Constants = byPath("modules/favorites/FavoritesConstants.tsx");
 const Visibility = byPath("modules/favorites/hooks/useIsFavoritesGuildVisible.tsx");
 const Unreads = byPath("modules/favorites/hooks/useFavoritesGuildUnreads.tsx");

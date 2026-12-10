@@ -795,16 +795,6 @@
       "upstreamInstallUrl": "https://kmmiio99o.github.io/vd-plugins/Commands"
     },
     {
-      "id": "vendetta:kmmiio99o/serverdrawer",
-      "flavor": "vendetta",
-      "repo": "kmmiio99o/vd-plugins",
-      "path": "plugins/ServerDrawer",
-      "status": "working",
-      "warning": null,
-      "upstreamInstallUrl": "https://kmmiio99o.github.io/vd-plugins/ServerDrawer",
-      "requiresRestart": true
-    },
-    {
       "id": "vendetta:kmmiio99o/multi-scrobbler",
       "flavor": "vendetta",
       "repo": "kmmiio99o/vd-plugins",
@@ -1344,6 +1334,11 @@
       "id": "vendetta:aliernfrog/stealmoji",
       "replacedBy": "enmity:byeoon/emotesplus",
       "reason": "EmotesPlus covers it (clone an emoji to a server, copy its URL or image) from the same emoji sheet."
+    },
+    {
+      "id": "vendetta:kmmiio99o/serverdrawer",
+      "replacedBy": "distra:server-drawer",
+      "reason": "Ported to a core Distra plugin (src/plugins/core/serverdrawer); the vendored copy needed a large patch on every Discord update."
     }
   ]
 }

@@ -1,31 +1,27 @@
 import React from "react";
-import { View, Text, Animated, Pressable, Image, ViewStyle, StyleSheet, LayoutAnimation } from "react-native";
+import { View, Text, Animated, Pressable, Image, ViewStyle, StyleSheet } from "react-native";
 import { find, findByProps, findByStoreName } from "@vendetta/metro";
 import { getAssetIDByName } from "@vendetta/ui/assets";
-import { storage } from "@vendetta/plugin";
 import { useFolderExpanded, GuildNode } from "../utils/theme";
 import GuildIcon from "./GuildIcon";
 import GuildItem from "./GuildItem";
 import { ContextMenuModal, ContextMenuItem } from "./ContextMenuModal";
-import SelectionRing, { SELECTED_SCALE, useIsSelected } from "./SelectionRing";
-import Divider, { DividerKind } from "./Dividers";
 
 const GuildActions = findByProps("toggleGuildFolderExpand");
-const ExpandedGuildFolderStore = findByStoreName("ExpandedGuildFolderStore");
 const Flux = findByProps("useStateFromStores");
 const GuildReadStateStore = findByStoreName("GuildReadStateStore");
 const SortedGuildStore = findByStoreName("SortedGuildStore");
 const Haptic = findByProps("triggerHapticFeedback", "HapticFeedbackTypes");
 const colors = findByProps("colors", "unsafe_rawColors")?.colors;
 
-import { ICON, MINI, RADIUS } from "../utils/metrics";
+const ICON = 48;
+const MINI = 16;
 
-const INSET = Math.round((ICON - MINI * 2) / 3);
 const POS: ViewStyle[] = [
-    { top: INSET, left: INSET },
-    { top: INSET, right: INSET },
-    { bottom: INSET, left: INSET },
-    { bottom: INSET, right: INSET },
+    { top: 6, left: 6 },
+    { top: 6, right: 6 },
+    { bottom: 6, left: 6 },
+    { bottom: 6, right: 6 },
 ];
 
 const FOLDER_ASSET = getAssetIDByName("FolderIcon");
@@ -60,26 +56,17 @@ function FolderBadge({ node }: { node: GuildNode }) {
     return null;
 }
 
-// Distra: Custom Folder Icons (distra:custom-folder-icons), while it's on, draws a folder's custom image
-// instead of the server grid (and the grid when the folder has none).
-const customFolderIcon = (): React.ComponentType<any> | undefined =>
-    (window as any).distra?.plugins?.getInstance?.("distra:custom-folder-icons")?.api?.FolderIcon;
-
 function FolderCover({ node }: { node: GuildNode }) {
     const col = folderColor(node.color);
-    const grid = (
-        <View style={[fc.icon, { backgroundColor: col }]}>
-            {node.children.slice(0, 4).map((ch, i) => (
-                <View key={ch.id} style={[fc.cell, POS[i]]}>
-                    <GuildIcon id={ch.id as string} size={MINI} />
-                </View>
-            ))}
-        </View>
-    );
-    const CustomIcon = customFolderIcon();
     return (
         <View style={fc.outer}>
-            {CustomIcon ? <CustomIcon folderId={node.id} color={node.color} size={ICON} radius={RADIUS}>{grid}</CustomIcon> : grid}
+            <View style={[fc.icon, { backgroundColor: col }]}>
+                {node.children.slice(0, 4).map((ch, i) => (
+                    <View key={ch.id} style={[fc.cell, POS[i]]}>
+                        <GuildIcon id={ch.id as string} size={MINI} />
+                    </View>
+                ))}
+            </View>
             <FolderBadge node={node} />
         </View>
     );
@@ -87,63 +74,22 @@ function FolderCover({ node }: { node: GuildNode }) {
 
 const fc = StyleSheet.create({
     outer: { width: ICON, height: ICON },
-    icon: { width: ICON, height: ICON, borderRadius: RADIUS, overflow: "hidden" },
-    cell: { position: "absolute", width: MINI, height: MINI, borderRadius: Math.round(MINI / 2), overflow: "hidden" },
+    icon: { width: ICON, height: ICON, borderRadius: 16, overflow: "hidden" },
+    cell: { position: "absolute", width: MINI, height: MINI, borderRadius: 8, overflow: "hidden" },
 });
 
-/**
- * An opened folder's server sliding out of the folder: each one starts tucked behind the folder
- * (shifted back, shrunk, transparent) and springs into place, one after another.
- */
-function SlideOut({ index, children }: { index: number; children: React.ReactNode }) {
-    const animate = storage.folderAnimation !== false;
-    const progress = React.useRef(new Animated.Value(animate ? 0 : 1)).current;
+function FadeIn({ children }: { children: React.ReactNode }) {
+    const opacity = React.useRef(new Animated.Value(0)).current;
     React.useEffect(() => {
-        if (!animate) return;
-        Animated.spring(progress, { toValue: 1, delay: index * 30, damping: 16, stiffness: 200, mass: 0.8, useNativeDriver: true }).start();
+        Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: true }).start();
     }, []);
-    const shift = -(ICON + 6) * Math.min(index + 1, 3);
-    return (
-        <Animated.View style={{
-            opacity: progress.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 0.9, 1] }),
-            transform: [
-                { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [shift, 0] }) },
-                { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) },
-            ],
-        }}>
-            {children}
-        </Animated.View>
-    );
+    return <Animated.View style={{ opacity }}>{children}</Animated.View>;
 }
 
-/** A line across the whole row of the wrapping grid, ending a run of servers. */
-export function RowSeparator() {
-    return <View style={{ width: "100%", height: StyleSheet.hairlineWidth * 2, marginVertical: 4, borderRadius: 1, backgroundColor: colors?.BACKGROUND_MODIFIER_ACCENT ?? "rgba(255,255,255,0.18)" }} />;
-}
-
-interface FolderItemProps {
-    node: GuildNode;
-    onPick: (id: string) => void;
-    showNames?: boolean;
-    /** What marks the end of an open folder's servers. */
-    divider?: DividerKind;
-}
-
-export default function FolderItem({ node, onPick, showNames, divider }: FolderItemProps) {
+export default function FolderItem({ node, onPick, showNames }: { node: GuildNode; onPick: (id: string) => void; showNames?: boolean }) {
     const open = useFolderExpanded(node.id);
 
     const toggle = () => {
-        // The rest of the tiles glide to their new places instead of jumping.
-        if (storage.folderAnimation !== false) {
-            LayoutAnimation.configureNext(LayoutAnimation.create(220, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.opacity));
-        }
-        // "Close other folders": opening one folds the rest away.
-        if (!open && storage.collapseOtherFolders) {
-            const expanded = ExpandedGuildFolderStore?.getExpandedFolders?.();
-            for (const id of expanded instanceof Set ? [...expanded] : []) {
-                if (id !== node.id) GuildActions?.toggleGuildFolderExpand?.(id);
-            }
-        }
         GuildActions?.toggleGuildFolderExpand?.(node.id);
     };
 
@@ -155,13 +101,13 @@ export default function FolderItem({ node, onPick, showNames, divider }: FolderI
         Animated.spring(scale, { toValue: v, useNativeDriver: true, damping: 14, stiffness: 220 }).start();
     }, [scale]);
 
-    // Opening swaps the button for its open form, whose Pressable never sees the press end.
-    React.useEffect(() => setPressed(false), [open]);
-    const holdsSelected = useIsSelected(node.children.map((child) => String(child.id)));
-    const ringed = holdsSelected && !open;
     React.useEffect(() => {
-        springTo(pressed ? 0.85 : ringed ? SELECTED_SCALE : 1);
-    }, [pressed, ringed, springTo]);
+        springTo(pressed ? 0.85 : 1);
+    }, [pressed, springTo]);
+
+    React.useEffect(() => {
+        springTo(1);
+    }, [open, springTo]);
 
     const [menuState, setMenuState] = React.useState<{
         visible: boolean;
@@ -230,7 +176,6 @@ export default function FolderItem({ node, onPick, showNames, divider }: FolderI
         >
             <View ref={viewRef} collapsable={false}>
                 <Animated.View style={{ transform: [{ scale }] }}>{content}</Animated.View>
-                {ringed && <SelectionRing />}
             </View>
         </Pressable>
     );
@@ -246,12 +191,11 @@ export default function FolderItem({ node, onPick, showNames, divider }: FolderI
                             </View>,
                         ),
                     )}
-                    {node.children.map((ch, i) => (
-                        <SlideOut key={ch.id} index={i}>
+                    {node.children.map((ch) => (
+                        <FadeIn key={ch.id}>
                             <GuildItem node={ch} onPick={onPick} showNames={showNames} />
-                        </SlideOut>
+                        </FadeIn>
                     ))}
-                    {divider && <Divider kind={divider} />}
                 </>
             ) : (
                 folderButton(folderContent(<FolderCover node={node} />))
@@ -273,7 +217,7 @@ const fo = StyleSheet.create({
     openIcon: {
         width: ICON,
         height: ICON,
-        borderRadius: RADIUS,
+        borderRadius: 16,
         alignItems: "center",
         justifyContent: "center",
     },

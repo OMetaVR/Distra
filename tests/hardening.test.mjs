@@ -130,3 +130,17 @@ test("a damaged settings file is restored from its last good copy", async () => 
     await until(() => ready(relaunched));
     assert.equal(relaunched.context.distra.settings.developerSettings, true);
 });
+
+test("a vendored plugin that became a core plugin keeps its on/off state, and the old entry stays", async () => {
+    const files = { "plugins/builtins.json": JSON.stringify({ "vendetta:kmmiio99o/serverdrawer": { enabled: true } }) };
+    const ctx = boot({ native: createNative({ files }) });
+    await until(() => ready(ctx));
+    await until(() => ctx.native.fs.get("plugins/builtins.json")?.includes("distra:server-drawer"));
+    const state = JSON.parse(ctx.native.fs.get("plugins/builtins.json"));
+    assert.equal(state["vendetta:kmmiio99o/serverdrawer"].enabled, true, "kept for older Distra versions");
+    const record = ctx.context.distra.plugins.getRecord("distra:server-drawer");
+    assert.equal(record.builtin.requiresRestart, true);
+    // The fake Discord here has no dock to patch, so Server Drawer fails to start and crash blame turns it
+    // off; that only happens to a plugin that launched enabled, which is what the migration should do.
+    assert.ok(record.enabled || /Turned off automatically/.test(record.error ?? ""), "started enabled");
+});

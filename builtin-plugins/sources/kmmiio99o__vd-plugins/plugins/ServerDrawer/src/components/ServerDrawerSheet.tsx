@@ -7,11 +7,7 @@ import { GuildNode } from "../utils/theme";
 import { getGestureContext } from "../utils/gestureContext";
 import GuildItem from "./GuildItem";
 import FolderItem from "./FolderItem";
-import DmTile, { UnreadDmTile, useUnreadDms } from "./DmTile";
-import FavoritesTile, { useFavoritesVisible } from "./FavoritesTile";
-import Divider, { DividerKind } from "./Dividers";
-import ReadAllTile from "./ReadAllTile";
-import { useDockMode } from "../utils/dockMode";
+import DmTile from "./DmTile";
 
 const Flux = findByProps("useStateFromStores");
 const SortedGuildStore = findByStoreName("SortedGuildStore");
@@ -65,7 +61,9 @@ function DiscoveryTile({ onPress }: { onPress: () => void }) {
     );
 }
 
-import { GAP, ICON, PAD, RADIUS, TOP_PAD } from "../utils/metrics";
+const ICON = 48;
+const GAP = 6;
+const PAD = 12;
 
 const FallbackGestureContext = React.createContext(null);
 
@@ -91,7 +89,7 @@ function CreateJoinButton({ onPress }: { onPress: () => void }) {
     );
 }
 
-export default function ServerDrawerSheet({ gestureContext, variant = "grid" }: { gestureContext: any; variant?: "row" | "grid" }) {
+export default function ServerDrawerSheet({ gestureContext }: { gestureContext: any }) {
     useProxy(storage);
 
     const pick = React.useCallback((id: string) => {
@@ -114,6 +112,12 @@ export default function ServerDrawerSheet({ gestureContext, variant = "grid" }: 
     const gestureCtx = (gestureContext ?? getGestureContext()) as React.Context<any> | null;
     const ctx = React.useContext(gestureCtx ?? FallbackGestureContext) as any;
     const minH = ctx?.minExpandedContentHeight;
+
+    const onLayout = React.useCallback((e: any) => {
+        if (!minH) return;
+        const h = e.nativeEvent.layout.height;
+        if (minH.get() !== h) minH.set(h);
+    }, [minH]);
 
     const extCtx = ExternalContext ? React.useContext(ExternalContext) as any : null;
     const setMode = extCtx?.setRestingQuestDockMode;
@@ -166,68 +170,28 @@ export default function ServerDrawerSheet({ gestureContext, variant = "grid" }: 
         return () => sub.remove();
     }, [setMode, specs]);
 
-    // The dock mounts its closed and open content together and each normally fades itself out;
-    // ours don't, so follow the dock's mode (a shared value React can't subscribe to) by polling.
-    const dockMode = useDockMode(ctx?.activeQuestDockMode);
-    // Only while expanded: in the closed (tucked) state, and while the card animates back from it,
-    // the grid would otherwise show through as an extra row.
-    const open = dockMode === (QuestDockMode?.EXPANDED ?? "expanded");
+    const { width: winW } = Dimensions.get("window");
 
-    const separator = storage.folderSeparator !== false;
-    const showNames = !!storage.showGuildNames;
-    const unreadDms = useUnreadDms();
-    const row = variant === "row";
-    // Where DMs end and servers begin, and where an open folder's servers end: always marked, as a
-    // short line in the row, and a line (or, with the separator setting off, a gap) in the grid.
-    const groupEnd: DividerKind = row ? "vertical" : "line";
-    const folderEnd: DividerKind = row ? "vertical" : separator ? "line" : "spacer";
-    const favoritesVisible = useFavoritesVisible();
-    const showFavorites = favoritesVisible && !storage.hideFavoritesTile;
-    const hasDmGroup = !storage.hideDmTile || showFavorites || unreadDms.length > 0;
-    const tiles = (
-        <>
-            <ReadAllTile />
-            {!storage.hideDmTile && <DmTile />}
-            {showFavorites && <FavoritesTile />}
-            {unreadDms.map((id) => <UnreadDmTile key={id} channelId={id} />)}
-            {hasDmGroup && <Divider kind={groupEnd} />}
-            {nodes.map((node) =>
-                node.type === "folder"
-                    ? <FolderItem key={node.id} node={node} onPick={pick} showNames={showNames} divider={folderEnd} />
-                    : <GuildItem key={node.id} node={node} onPick={pick} showNames={showNames} />
-            )}
-            <CreateJoinButton onPress={openCreateJoin} />
-            {isDiscoveryEnabled() && <DiscoveryTile onPress={openDiscovery} />}
-        </>
-    );
+    const cols = Math.max(3, Math.floor((winW - PAD * 2 + GAP) / (ICON + GAP)));
+    const totalW = cols * ICON + (cols - 1) * GAP;
+    const padX = Math.max(0, (winW - totalW) / 2);
 
-    // The dock mounts both its closed and open content at once and fades between them, so each
-    // variant is its own component: the closed one is a single row that swipes sideways.
-    if (variant === "row") {
-        return (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={st.rowScroll} contentContainerStyle={[st.row, { gap: GAP, paddingHorizontal: PAD }]}>
-                {tiles}
-            </ScrollView>
-        );
-    }
-
-    // Open: the whole grid, as tall as its content up to a share of the screen so the dock can
-    // still be dragged shut and there's room to tap outside it.
-    const maxHeight = Math.round(Dimensions.get("window").height * 0.5);
-    const onGridLayout = (e: any) => {
-        if (!minH) return;
-        const h = Math.min(e.nativeEvent.layout.height, maxHeight);
-        if (minH.get() !== h) minH.set(h);
-    };
-    // Kept mounted while the dock is closed so the dock knows how tall to open.
     return (
-        <View pointerEvents={open ? "auto" : "none"} collapsable={false}>
-            <ScrollView style={{ maxHeight, opacity: open ? 1 : 0 }} showsVerticalScrollIndicator={false}>
-                <View style={[st.grid, { paddingHorizontal: PAD, gap: GAP }]} onLayout={onGridLayout}>
-                    {tiles}
-                </View>
-            </ScrollView>
-        </View>
+        <ScrollView style={st.alignTop} showsVerticalScrollIndicator={false}>
+            <View
+                style={[st.grid, { paddingHorizontal: padX, gap: GAP }]}
+                onLayout={onLayout}
+            >
+                {!storage.hideDmTile && <DmTile />}
+                {nodes.map((node) =>
+                    node.type === "folder"
+                        ? <FolderItem key={node.id} node={node} onPick={pick} showNames={!!storage.showGuildNames} />
+                        : <GuildItem key={node.id} node={node} onPick={pick} showNames={!!storage.showGuildNames} />
+                )}
+                <CreateJoinButton onPress={openCreateJoin} />
+                {isDiscoveryEnabled() && <DiscoveryTile onPress={openDiscovery} />}
+            </View>
+        </ScrollView>
     );
 }
 
@@ -237,29 +201,16 @@ const st = StyleSheet.create({
         justifyContent: "flex-start",
         alignItems: "flex-start",
     },
-    // The closed dock is a 56pt card that centres its content, so the row needs a size of its own.
-    gridHost: {
-        flex: 1,
-    },
-    rowScroll: {
-        width: "100%",
-        height: "100%",
-    },
-    row: {
-        flexDirection: "row",
-        alignItems: "flex-start",
-        paddingTop: TOP_PAD,
-    },
     grid: {
         flexDirection: "row",
         flexWrap: "wrap",
-        paddingTop: TOP_PAD,
+        paddingTop: 4,
         paddingBottom: 16,
     },
     createJoin: {
         width: ICON,
         height: ICON,
-        borderRadius: RADIUS,
+        borderRadius: 16,
         backgroundColor: createJoinBg,
         alignItems: "center",
         justifyContent: "center",
@@ -267,7 +218,7 @@ const st = StyleSheet.create({
     discoveryTile: {
         width: ICON,
         height: ICON,
-        borderRadius: RADIUS,
+        borderRadius: 16,
         alignItems: "center",
         justifyContent: "center",
     },

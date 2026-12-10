@@ -44,6 +44,11 @@ export let plugins: Record<string, PluginRecord> = createProxy<Record<string, Pl
 export const builtins: Record<string, PluginRecord> = createProxy<Record<string, PluginRecord>>({}).proxy;
 let builtinState: Record<string, { enabled: boolean }> = {};
 
+/** Built-in plugins Distra used to ship vendored, and the core plugin that replaced each. */
+const BUILTINS_NOW_CORE: Record<string, string> = {
+    "vendetta:kmmiio99o/serverdrawer": "distra:server-drawer",
+};
+
 const running = new Map<string, PluginInstance>();
 
 const changeListeners = new Set<(event: StorageEvent) => void>();
@@ -263,6 +268,11 @@ async function builtinCode(id: string) {
 async function loadBuiltins() {
     builtinState = await createFileStorage<Record<string, { enabled: boolean }>>("plugins/builtins.json", {});
     // Core plugin ids were "discordia:*" before the rename to Distra.
+    // Vendored plugins that became core plugins keep their on/off state. The old entry stays, so an
+    // older Distra (after a downgrade) still finds it.
+    for (const [from, to] of Object.entries(BUILTINS_NOW_CORE)) {
+        if (builtinState[from] && !builtinState[to]) builtinState[to] = { ...builtinState[from] };
+    }
     for (const key of Object.keys(builtinState)) {
         if (!key.startsWith("discordia:")) continue;
         builtinState[`distra:${key.slice("discordia:".length)}`] ??= builtinState[key];
@@ -281,6 +291,7 @@ async function loadBuiltins() {
                 warning: null,
                 upstreamInstallUrl: null,
                 source: { repository: "https://github.com/OMetaVR/Distra", commit: DISTRA_COMMIT, license: "Distra", path: "src/plugins/core", build: "distra" },
+                requiresRestart: core.requiresRestart ?? false,
             },
         };
     }

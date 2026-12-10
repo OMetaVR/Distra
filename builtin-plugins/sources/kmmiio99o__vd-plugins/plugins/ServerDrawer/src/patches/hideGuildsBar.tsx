@@ -1,11 +1,10 @@
 import React from "react";
 import { View } from "react-native";
 import { findAll } from "@vendetta/metro";
-import { after, before } from "@vendetta/patcher";
 import { useProxy } from "@vendetta/storage";
 import { storage } from "@vendetta/plugin";
 import { RailDmTile } from "../components/DmTile";
-import { registerIntercept, registerTypeDetector } from "./createElementIntercept";
+import { registerIntercept, registerTypeDetector, registerPropsTransform } from "./createElementIntercept";
 
 const TAG = "[ServerDrawer]";
 const DM_WIDTH = 72;
@@ -36,6 +35,36 @@ function hasName(type: any, name: string): boolean {
     const t = type.type;
     if (t && (t.name === name || t.displayName === name)) return true;
     return unwrapComponent(type)?.name === name;
+}
+
+// Check if props belong to the messages panel
+function isMessagesPanel(props: any): boolean {
+    return props?.nativeID === "messages-parent-view";
+}
+
+// Transform function for messages panel - adjust left based on setting
+function transformMessagesPanelProps(props: any): any {
+    const style = props?.style;
+    const list = Array.isArray(style) ? style : [style];
+
+    let newStyleArray: any[] | undefined;
+    let changed = false;
+
+    list.forEach((s: any, i: number) => {
+        if (!s || typeof s !== "object") return;
+        // The sideContainer lives in the style array: position absolute with all four offsets.
+        if (s?.position !== "absolute" || typeof s?.left !== "number" ||
+            typeof s?.top !== "number" || typeof s?.bottom !== "number" || typeof s?.right !== "number") return;
+        const newLeft = storage.hideDmTile ? DM_WIDTH : 0;
+        if (s.left === newLeft) return;
+        newStyleArray = newStyleArray ?? [...list];
+        newStyleArray[i] = { ...s, left: newLeft };
+        changed = true;
+        console.log(TAG, `messages sideContainer left -> ${newLeft}`);
+    });
+
+    if (!changed) return props;
+    return { ...props, style: Array.isArray(style) ? newStyleArray : newStyleArray![0] };
 }
 
 // Patch for HomePanelContent: conditionally render rail content
@@ -163,63 +192,15 @@ export function rescanHiding(cleanups: (() => void)[]): void {
     hidingComplete = found > 0 && applied === 0;
 }
 
-/**
- * Discord 348 keeps the messages/channel panel clear of the 72px server rail with a fixed `left`
- * on its container (nativeID "messages-parent-view", built inside MainChannels). With the servers
- * moved into the drawer the rail is empty, so the panel is widened over it (unless the DMs tile
- * stays in the rail).
- */
-function patchMessagesPanelWidth(cleanups: (() => void)[]) {
-    const ViewType: any = View;
-    if (typeof ViewType?.render !== "function") {
-        console.log(TAG, "WARN: View.render not found; the messages panel keeps its server rail margin");
-        return;
-    }
-    cleanups.push(before("render", ViewType, (args: any[]) => {
-        const props = args[0];
-        if (props?.nativeID !== "messages-parent-view") return;
-        const left = storage.hideDmTile ? DM_WIDTH : 0;
-        const list = Array.isArray(props.style) ? props.style : [props.style];
-        let changed = false;
-        const next = list.map((s: any) => {
-            if (s && typeof s === "object" && s.position === "absolute" && typeof s.left === "number" && s.left !== left) {
-                changed = true;
-                return { ...s, left };
-            }
-            return s;
-        });
-        if (changed) return [{ ...props, style: Array.isArray(props.style) ? next : next[0] }, ...args.slice(1)];
-    }));
-    console.log(TAG, "PATCH: messages panel widened over the empty server rail");
-}
-
-/**
- * Discord sizes the channel list from useChannelListWidth, which is the drawer width minus the 72px
- * rail. Widening the panel over the empty rail leaves that number 72 short, so a server banner is
- * measured at 318 wide instead of 390 and the sticky server header (pinned with
- * translateY = scroll - bannerHeight) ends up ~27px too low, with a gap above it where the channels
- * scroll past. Giving the width back fixes the banner and the sticky offset together.
- */
-function patchChannelListWidth(cleanups: (() => void)[]) {
-    const mod = (globalThis as any).bunny?.metro?.findByFilePath?.("modules/channel_list_v2/native/useChannelListWidth.tsx", false);
-    if (typeof mod?.default !== "function") {
-        console.log(TAG, "WARN: useChannelListWidth not found; the server banner keeps its rail-sized width");
-        return;
-    }
-    cleanups.push(after("default", mod, (_: any[], width: any) => {
-        if (typeof width !== "number" || storage.hideDmTile) return;
-        return width + DM_WIDTH;
-    }));
-    console.log(TAG, "PATCH: channel list width restored over the empty server rail");
-}
-
 export function patchHideGuildsBar(cleanups: (() => void)[]): boolean {
     let applied = false;
 
-    // Distra: the messages panel is widened by a View.render patch; the old per-element props
-    // transform did the same work on every element Discord created.
-    patchMessagesPanelWidth(cleanups);
-    patchChannelListWidth(cleanups);
+    // 1. Register props transform for messages panel (works via createElementIntercept)
+    // This is the PRIMARY mechanism - transforms the messages panel's style at creation time
+    registerPropsTransform(
+        isMessagesPanel,
+        transformMessagesPanelProps
+    );
     applied = true;
 
     // 2+3. Persistent module mutation.

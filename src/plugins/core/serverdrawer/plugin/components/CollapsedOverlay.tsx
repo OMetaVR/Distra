@@ -1,7 +1,7 @@
 import React from "react";
 import { PanResponder, StyleSheet, View } from "react-native";
-import { find, findByProps } from "@vendetta/metro";
-import { storage } from "@vendetta/plugin";
+import { find, findByProps } from "../../api";
+import { storage } from "../../api";
 import ServerDrawerSheet from "./ServerDrawerSheet";
 import { subscribeDockMode } from "../utils/dockMode";
 
@@ -166,7 +166,7 @@ export default function CollapsedOverlay({ gestureContext }: { gestureContext: R
     // row follows this instead: it appears as the card starts growing and leaves as it starts shrinking.
     const [target, setTargetState] = React.useState<string | undefined>(undefined);
     const [ready, setReady] = React.useState(false);
-    const readyTimer = React.useRef<ReturnType<typeof setTimeout>>();
+    const readyTimer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const targetRef = React.useRef<string | undefined>(undefined);
     const setTarget = (mode: string | undefined) => {
         // The same mode reported again (our call, then Discord's shared value catching up) changes nothing.

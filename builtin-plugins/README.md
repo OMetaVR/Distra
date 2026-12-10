@@ -10,7 +10,7 @@ Thanks to all of the authors below.
 Selection: plugins marked working (or working with a known issue) in the community list at
 https://github.com/Purple-EyeZ/Plugins-List whose repositories carry a license, plus licensed Enmity plugins.
 
-## Vendetta / Bunny / Revenge (87)
+## Vendetta / Bunny / Revenge (86)
 
 | Plugin | Authors | License | Source | Notes |
 | --- | --- | --- | --- | --- |
@@ -85,7 +85,6 @@ https://github.com/Purple-EyeZ/Plugins-List whose repositories carry a license, 
 | ReviewDB | maisy, John | BSD-3-Clause | [janisslsm/vdplugins](https://github.com/janisslsm/vdplugins/tree/1931ec73d438b8d8732c7a9c005c30efa4525a62/plugins/ReviewDB) | known issue: Server reviews crash. |
 | Rich Presence | pylix, シグマ siguma | CC0-1.0 | [shipwr3ckd/revengeplugin](https://github.com/shipwr3ckd/revengeplugin/tree/f08835295983d660704bbc294d4d45c16ec6c261/plugins/RichPresence) | known issue: - RPC buttons don't show up to client side on discord mobile.  - Activity type=4(custom) doesn't work as discord handles it differently and not like other activity types. So don't use it. |
 | SearchActionSheet | tralwdwdd | CC0-1.0 | [tralwdwd/plugins](https://github.com/tralwdwd/plugins/tree/b613801cda33c1b4a7b2577ab44cdefe0bfc26ec/plugins/SearchActionSheet) |  |
-| Server Drawer | kmmiio99o, Rosie | GPL-3.0 | [kmmiio99o/vd-plugins](https://github.com/kmmiio99o/vd-plugins/tree/20ed8ac703a43c45557115da504844621fe9c8fb/plugins/ServerDrawer) |  |
 | Silent Messages | シグマ siguma | CC0-1.0 | [shipwr3ckd/revengeplugin](https://github.com/shipwr3ckd/revengeplugin/tree/f08835295983d660704bbc294d4d45c16ec6c261/plugins/silentmessages) |  |
 | SilentDelete | snipermaster226 | Unlicense | [snipermaster226/Silentdeletee](https://github.com/snipermaster226/Silentdeletee/tree/d8a93e751dcccc593fcfce4e9b9ef94d941fea1a/) |  |
 | SilentLeave | coder.gg | CC0-1.0 | [il1ll/RevengePlugins](https://github.com/il1ll/RevengePlugins/tree/48d497ad86bbfedff656f9414febb572dd2c6eb6/plugins/SilentLeave) |  |
@@ -143,6 +142,7 @@ Listed in the Plugin Library but not bundled: their repositories have no license
 
 Rewritten for the current Discord as part of Distra (always available, disabled until enabled), combining the plugins below.
 
+- `distra:server-drawer`: `vendetta:kmmiio99o/serverdrawer`
 
 ## Merged or removed
 
@@ -192,6 +192,7 @@ Duplicates and plugins for features Discord has since removed. Merged plugins' f
 - `vendetta:nexpid/themes-plus`: Extended Vendetta themes (its icon pack support never worked); Distra is getting built-in themes and has its own icon packs.
 - `enmity:icrazeios/notracking` → `vendetta:nexpid/clean-urls`: Same feature: Clean URLs strips tracking from links you send and from links you receive.
 - `vendetta:aliernfrog/stealmoji` → `enmity:byeoon/emotesplus`: EmotesPlus covers it (clone an emoji to a server, copy its URL or image) from the same emoji sheet.
+- `vendetta:kmmiio99o/serverdrawer` → `distra:server-drawer`: Ported to a core Distra plugin (src/plugins/core/serverdrawer); the vendored copy needed a large patch on every Discord update.
 
 ## Excluded
 

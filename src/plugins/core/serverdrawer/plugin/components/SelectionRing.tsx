@@ -1,6 +1,6 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import { findByProps, findByStoreName } from "@vendetta/metro";
+import { findByProps, findByStoreName } from "../../api";
 import { ICON, RADIUS } from "../utils/metrics";
 import { useTextColor } from "../utils/theme";
 
