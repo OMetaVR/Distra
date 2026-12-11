@@ -399,15 +399,6 @@
       "upstreamInstallUrl": "https://fres621.github.io/vendetta-plugins/SpotifyPreview/"
     },
     {
-      "id": "vendetta:aliernfrog/freestickers",
-      "flavor": "vendetta",
-      "repo": "aliernfrog/vd-plugins",
-      "path": "plugins/FreeStickers",
-      "status": "working",
-      "warning": null,
-      "upstreamInstallUrl": "https://aliernfrog.github.io/vd-plugins/FreeStickers/"
-    },
-    {
       "id": "vendetta:fres621/altmediapicker",
       "flavor": "vendetta",
       "repo": "fres621/vendetta-plugins",
@@ -442,15 +433,6 @@
       "status": "working",
       "warning": null,
       "upstreamInstallUrl": "https://revenge.nexpid.xyz/char-counter/"
-    },
-    {
-      "id": "vendetta:dziurwa14/freecons",
-      "flavor": "vendetta",
-      "repo": "Dziurwa14/vendetta-plugins",
-      "path": "plugins/Freecons",
-      "status": "warning",
-      "warning": "If it doesn’t work after restarting the app, force stop & clear cache (might not work on first try)",
-      "upstreamInstallUrl": "https://dziurwa14.github.io/vendetta-plugins/Freecons/"
     },
     {
       "id": "vendetta:nexpid/clean-urls",
@@ -523,15 +505,6 @@
       "status": "working",
       "warning": null,
       "upstreamInstallUrl": "https://rico040.github.io/bunny-plugins/bf-eval/"
-    },
-    {
-      "id": "vendetta:rico040/freemoji",
-      "flavor": "vendetta",
-      "repo": "Rico040/bunny-plugins",
-      "path": "plugins/freemoji",
-      "status": "working",
-      "warning": null,
-      "upstreamInstallUrl": "https://rico040.github.io/bunny-plugins/freemoji/"
     },
     {
       "id": "vendetta:awesomegamergame/dashless",
@@ -1123,7 +1096,7 @@
   "removed": [
     {
       "id": "enmity:colin273/freemoji",
-      "replacedBy": "vendetta:rico040/freemoji",
+      "replacedBy": "distra:fakenitro",
       "reason": "Same feature; the Vendetta version adds hyperlink and size options."
     },
     {
@@ -1153,12 +1126,12 @@
     },
     {
       "id": "enmity:m4fn3/fakesticker",
-      "replacedBy": "vendetta:aliernfrog/freestickers",
+      "replacedBy": "distra:fakenitro",
       "reason": "FreeStickers adds APNG conversion, hyperlink and size options."
     },
     {
       "id": "enmity:debianprogrammer/fakestickerfixed",
-      "replacedBy": "vendetta:aliernfrog/freestickers",
+      "replacedBy": "distra:fakenitro",
       "reason": "Same as FakeSticker."
     },
     {
@@ -1339,6 +1312,21 @@
       "id": "vendetta:kmmiio99o/serverdrawer",
       "replacedBy": "distra:server-drawer",
       "reason": "Ported to a core Distra plugin (src/plugins/core/serverdrawer); the vendored copy needed a large patch on every Discord update."
+    },
+    {
+      "id": "vendetta:rico040/freemoji",
+      "replacedBy": "distra:fakenitro",
+      "reason": "Merged into Fake Nitro, which now unlocks emoji and stickers like Freemoji did and also shows them as real."
+    },
+    {
+      "id": "vendetta:aliernfrog/freestickers",
+      "replacedBy": "distra:fakenitro",
+      "reason": "Merged into Fake Nitro, which now unlocks emoji and stickers like FreeStickers did and also shows them as real."
+    },
+    {
+      "id": "vendetta:dziurwa14/freecons",
+      "replacedBy": "distra:fakenitro",
+      "reason": "Merged into Fake Nitro (App icons), with the rest of the Nitro unlocks."
     }
   ]
 }

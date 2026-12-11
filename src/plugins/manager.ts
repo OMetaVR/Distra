@@ -47,6 +47,9 @@ let builtinState: Record<string, { enabled: boolean }> = {};
 /** Built-in plugins Distra used to ship vendored, and the core plugin that replaced each. */
 const BUILTINS_NOW_CORE: Record<string, string> = {
     "vendetta:kmmiio99o/serverdrawer": "distra:server-drawer",
+    "vendetta:rico040/freemoji": "distra:fakenitro",
+    "vendetta:aliernfrog/freestickers": "distra:fakenitro",
+    "vendetta:dziurwa14/freecons": "distra:fakenitro",
 };
 
 const running = new Map<string, PluginInstance>();

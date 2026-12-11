@@ -1,5 +1,6 @@
-// Fake Nitro: shows the "fake" emoji and stickers that Freemoji / FreeStickers (and Equicord's
-// FakeNitro) send as image links - yours and other people's - as real emoji and stickers. Emoji
+// Fake Nitro: lets you use any emoji and sticker without Nitro (sent as image links, see ./unlock.ts),
+// and shows the "fake" emoji and stickers that it, Freemoji / FreeStickers and Equicord's FakeNitro
+// send as image links - yours and other people's - as real emoji and stickers. Emoji
 // become inline emoji nodes at the right size (tapping one opens Discord's emoji sheet), stickers
 // become sticker items (tapping one opens the sticker details) and the link preview is hidden.
 //
@@ -24,11 +25,16 @@ import { Stack, TableRow, TableRowGroup, TableSwitchRow } from "@/ui/components"
 
 import { definePlugin } from "../types";
 import { analyze, embedTarget, mayContainFakes, type Analysis, type Lookup, type Options } from "./fakes";
+import { patchUnlock, rewriteEmojis } from "./unlock";
 
 const logger = new Logger("FakeNitro");
 const RowManager = findByNameLazy("RowManager");
 
-const defaults = { emojis: true, stickers: true, inline: true, hideEmbeds: true };
+const defaults = {
+    emojis: true, stickers: true, inline: true, hideEmbeds: true,
+    unlockEmojis: true, unlockStickers: true, evenWithNitro: false, hyperlink: true, emojiSize: 48, stickerSize: 160,
+    unlockStreamQuality: true, unlockAppIcons: true,
+};
 let settings = { ...defaults };
 let patcher = createPatcher("FakeNitro");
 
@@ -117,12 +123,21 @@ function patchRows() {
 
 function SettingsPage() {
     useProxy(settings);
-    const Switch = ({ label, subLabel, field, icon }: { label: string; subLabel?: string; field: keyof typeof defaults; icon: string }) => (
-        <TableSwitchRow label={label} subLabel={subLabel} icon={<TableRow.Icon source={findAssetId(icon)} />} value={settings[field]} onValueChange={(value: boolean) => void (settings[field] = value)} />
+    type Flag = { [K in keyof typeof defaults]: typeof defaults[K] extends boolean ? K : never }[keyof typeof defaults];
+    const Switch = ({ label, subLabel, field, icon }: { label: string; subLabel?: string; field: Flag; icon: string }) => (
+        <TableSwitchRow label={label} subLabel={subLabel} icon={<TableRow.Icon source={findAssetId(icon)} />} value={settings[field]} onValueChange={(value: boolean) => void ((settings as any)[field] = value)} />
     );
     return (
         <ScrollView contentContainerStyle={{ paddingBottom: 38 }}>
             <Stack style={{ paddingVertical: 24, paddingHorizontal: 12 }} spacing={24}>
+                <TableRowGroup title="Use without Nitro">
+                    <Switch label="Any emoji" subLabel="Emoji from other servers and animated emoji unlock in the picker and are sent as image links." field="unlockEmojis" icon="ReactionIcon" />
+                    <Switch label="Any sticker" subLabel="Stickers from other servers unlock and are sent as image links. Animated APNG stickers go as their first frame." field="unlockStickers" icon="StickerIcon" />
+                    <Switch label="Stream quality" subLabel="1080p, 60 FPS and source quality when you stream." field="unlockStreamQuality" icon="ScreenArrowIcon" />
+                    <Switch label="App icons" subLabel="Discord's Nitro app icons, in Appearance > App Icon." field="unlockAppIcons" icon="ImageIcon" />
+                    <Switch label="Short links" subLabel="Sends [name](link) instead of the full URL." field="hyperlink" icon="LinkIcon" />
+                    <Switch label="Even with Nitro" subLabel="Off: if you have Nitro, Discord sends them for real." field="evenWithNitro" icon="NitroWheelIcon" />
+                </TableRowGroup>
                 <TableRowGroup title="Show as real">
                     <Switch label="Emoji" subLabel="Emoji links (Freemoji, FakeNitro) become inline emoji. Tapping one opens the emoji sheet." field="emojis" icon="ReactionIcon" />
                     <Switch label="Stickers" subLabel="Sticker links (FreeStickers, FakeNitro) become stickers. Tapping one opens the sticker details." field="stickers" icon="StickerIcon" />
@@ -143,9 +158,9 @@ export default definePlugin({
     id: "distra:fakenitro",
     manifest: {
         name: "Fake Nitro",
-        description: "Shows the emoji and stickers sent as image links by Freemoji, FreeStickers and Equicord's FakeNitro as real emoji and stickers: right size, tap for the emoji sheet or sticker details.",
-        authors: [{ name: "Distra" }, { name: "Equicord FakeNitro (behaviour reference)" }],
-        version: "1.0.0",
+        description: "Nitro features without Nitro: any emoji and sticker (sent as image links and shown as real ones), stream quality and app icons. Replaces Freemoji, FreeStickers and Freecons.",
+        authors: [{ name: "Distra" }, { name: "Equicord FakeNitro (behaviour reference)" }, { name: "Freemoji (Rico040)" }, { name: "FreeStickers (aliernfrog)" }, { name: "Freecons (dziurwa14)" }],
+        version: "2.0.0",
     },
     async start() {
         settings = await createFileStorage("plugins/data/core-fakenitro.json", defaults);
@@ -153,9 +168,12 @@ export default definePlugin({
         patchMarkup();
         patchStickers();
         patchRows();
+        patchUnlock(patcher, () => settings);
     },
     stop() {
         patcher.unpatchAll();
     },
     SettingsComponent: SettingsPage,
+    /** For devtools: what an outgoing message would become. */
+    api: { previewSend: (content: string) => { const message = { content, invalidEmojis: [{}] }; rewriteEmojis(message, settings); return message; } },
 });

@@ -10,7 +10,7 @@ Thanks to all of the authors below.
 Selection: plugins marked working (or working with a known issue) in the community list at
 https://github.com/Purple-EyeZ/Plugins-List whose repositories carry a license, plus licensed Enmity plugins.
 
-## Vendetta / Bunny / Revenge (86)
+## Vendetta / Bunny / Revenge (83)
 
 | Plugin | Authors | License | Source | Notes |
 | --- | --- | --- | --- | --- |
@@ -44,9 +44,6 @@ https://github.com/Purple-EyeZ/Plugins-List whose repositories carry a license, 
 | FavouriteAnything | TheUnrealZaka | MIT | [TheUnrealZaka/FavouriteAnything](https://github.com/TheUnrealZaka/FavouriteAnything/tree/1e7d0f5912d1adbfe7253aca17e81f827c752173/plugins/favouriteanything) |  |
 | FileContentPreview | fres | CC0-1.0 | [fres621/revenge-plugs](https://github.com/fres621/revenge-plugs/tree/c2243f23451e55146ccb18dbe96636bcbf7a8c1c/plugins/FileContentPreview) | known issue: Opening a preview in a thread may not work if you previously opened one in a channel. You'll need to restart the app. |
 | FileSizeOnPicker | MSMA | Unlicense | [Martinz64/vendetta-plugins](https://github.com/Martinz64/vendetta-plugins/tree/72c4e249fb922665642450fe9c0ec9c33c7ecafa/plugins/FileSizeOnPicker) |  |
-| Freecons | Dziurwa | CC0-1.0 | [Dziurwa14/vendetta-plugins](https://github.com/Dziurwa14/vendetta-plugins/tree/397a7b62f5848073c5c63b5d72135f0c2723c2f7/plugins/Freecons) | known issue: If it doesn’t work after restarting the app, force stop & clear cache (might not work on first try) |
-| Freemoji | maisy, Rico040 | CC0-1.0 | [Rico040/bunny-plugins](https://github.com/Rico040/bunny-plugins/tree/f7c4710ca024bba0e53b8855aee0290b5d863386/plugins/freemoji) |  |
-| FreeStickers | aliernfrog, Cristiandis | GPL-3.0 | [aliernfrog/vd-plugins](https://github.com/aliernfrog/vd-plugins/tree/fe43f5dc2b0880c95edd3787331e252f2ba1e280/plugins/FreeStickers) |  |
 | Geastures+ | kmmiio99o | GPL-3.0 | [kmmiio99o/vd-plugins](https://github.com/kmmiio99o/vd-plugins/tree/20ed8ac703a43c45557115da504844621fe9c8fb/plugins/GeasturesPlus) |  |
 | Gif Categories | Bwlok | MIT | [bwlok/revenge-plugins](https://github.com/bwlok/revenge-plugins/tree/16ccb009899f48ababb15e4484492efdc97e4698/plugins/GifCategories) |  |
 | GifRoulette | btmc727 | Unlicense | [OTKUSteyler/GifRoulette](https://github.com/OTKUSteyler/GifRoulette/tree/edfa64aaccd61f9d1150610a417b8e4f54c58137/) |  |
@@ -142,20 +139,21 @@ Listed in the Plugin Library but not bundled: their repositories have no license
 
 Rewritten for the current Discord as part of Distra (always available, disabled until enabled), combining the plugins below.
 
+- `distra:fakenitro`: `enmity:colin273/freemoji`, `enmity:m4fn3/fakesticker`, `enmity:debianprogrammer/fakestickerfixed`, `vendetta:rico040/freemoji`, `vendetta:aliernfrog/freestickers`, `vendetta:dziurwa14/freecons`
 - `distra:server-drawer`: `vendetta:kmmiio99o/serverdrawer`
 
 ## Merged or removed
 
 Duplicates and plugins for features Discord has since removed. Merged plugins' features live on in the plugin they point to.
 
-- `enmity:colin273/freemoji` → `vendetta:rico040/freemoji`: Same feature; the Vendetta version adds hyperlink and size options.
+- `enmity:colin273/freemoji` → `distra:fakenitro`: Same feature; the Vendetta version adds hyperlink and size options.
 - `enmity:ssense1337/dashless` → `vendetta:awesomegamergame/dashless`: Identical feature.
 - `enmity:aeongdesu/viewraw` → `vendetta:bwlok/viewraw`: Identical feature.
 - `enmity:stupiditydb/enmityplugin` → `vendetta:janisslsm/reviewdb`: Older ReviewDB client.
 - `enmity:byeoon/actionsheetfinder` → `vendetta:rico040/action-sheet-finder`: Identical feature.
 - `enmity:acquitelol/dislate` → `vendetta:rico040/dislate`: Dislate Lite has the same translators plus immersive (original + translation) mode.
-- `enmity:m4fn3/fakesticker` → `vendetta:aliernfrog/freestickers`: FreeStickers adds APNG conversion, hyperlink and size options.
-- `enmity:debianprogrammer/fakestickerfixed` → `vendetta:aliernfrog/freestickers`: Same as FakeSticker.
+- `enmity:m4fn3/fakesticker` → `distra:fakenitro`: FreeStickers adds APNG conversion, hyperlink and size options.
+- `enmity:debianprogrammer/fakestickerfixed` → `distra:fakenitro`: Same as FakeSticker.
 - `enmity:m4fn3/fixconnecting`: Worked around a Discord connection bug that no longer exists.
 - `enmity:debianprogrammer/fixconnectingfixed`: Same as FixConnecting.
 - `enmity:doggybootsy/silent-typing` → `vendetta:redstonekasi/no-typing`: Identical feature.
@@ -193,6 +191,9 @@ Duplicates and plugins for features Discord has since removed. Merged plugins' f
 - `enmity:icrazeios/notracking` → `vendetta:nexpid/clean-urls`: Same feature: Clean URLs strips tracking from links you send and from links you receive.
 - `vendetta:aliernfrog/stealmoji` → `enmity:byeoon/emotesplus`: EmotesPlus covers it (clone an emoji to a server, copy its URL or image) from the same emoji sheet.
 - `vendetta:kmmiio99o/serverdrawer` → `distra:server-drawer`: Ported to a core Distra plugin (src/plugins/core/serverdrawer); the vendored copy needed a large patch on every Discord update.
+- `vendetta:rico040/freemoji` → `distra:fakenitro`: Merged into Fake Nitro, which now unlocks emoji and stickers like Freemoji did and also shows them as real.
+- `vendetta:aliernfrog/freestickers` → `distra:fakenitro`: Merged into Fake Nitro, which now unlocks emoji and stickers like FreeStickers did and also shows them as real.
+- `vendetta:dziurwa14/freecons` → `distra:fakenitro`: Merged into Fake Nitro (App icons), with the rest of the Nitro unlocks.
 
 ## Excluded
 
