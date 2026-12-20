@@ -5,6 +5,8 @@
 [![Build](https://github.com/OMetaVR/Distra/actions/workflows/build.yml/badge.svg)](https://github.com/OMetaVR/Distra/actions/workflows/build.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
+## Currently preparing for the move to rust, waiting for Phoenix to go live to all users before the next big update is released.
+
 A Discord client mod for iOS. Distra runs plugins written for **Vendetta**,
 **Bunny**, **Enmity** and **Aliucord**, plus its own format, and supports
 **themes** (Vendetta, Bunny and Enmity theme files), swappable **icon packs** and extra
