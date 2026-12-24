@@ -1,8 +1,8 @@
-# Distra
+# <img src="./docs/media/distra-logo.svg" width="36" align="left" alt="Distra"> Distra
 
-[![Latest release](https://img.shields.io/github/v/release/OMetaVR/Distra?label=release)](https://github.com/OMetaVR/Distra/releases/latest)
-[![Beta](https://img.shields.io/badge/beta-latest%20main-5865f2)](https://github.com/OMetaVR/Distra/releases/tag/beta)
-[![Build](https://github.com/OMetaVR/Distra/actions/workflows/build.yml/badge.svg)](https://github.com/OMetaVR/Distra/actions/workflows/build.yml)
+[![Latest release](https://img.shields.io/github/v/release/Distra-client/Distra-iOS?label=release)](https://github.com/Distra-client/Distra-iOS/releases/latest)
+[![Beta](https://img.shields.io/badge/beta-latest%20main-5865f2)](https://github.com/Distra-client/Distra-iOS/releases/tag/beta)
+[![Build](https://github.com/Distra-client/Distra-iOS/actions/workflows/build.yml/badge.svg)](https://github.com/Distra-client/Distra-iOS/actions/workflows/build.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 ## Currently preparing for the move to rust, waiting for Phoenix to go live to all users before the next big update is released.
