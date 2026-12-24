@@ -2,6 +2,7 @@
 // flags), Nitro, Global Badges (the vendored Global Badges plugin publishes what it loaded) and
 // Fake Badges (self-assigned, read from the About Me of loaded profiles).
 
+import { getDistraBadges } from "@/lib/badges";
 import { findByStoreNameLazy } from "@/metro";
 
 import { type BadgeGroup, settings } from "./settings";
@@ -53,9 +54,12 @@ function nitroBadges(userId: string, user: any): ChatBadge[] {
 }
 
 function globalBadges(userId: string): ChatBadge[] {
+    const distra = getDistraBadges(userId).map(badge => ({ label: badge.tooltip || "Distra", url: badge.badge }));
     const list = (globalThis as any).distraGlobalBadges?.badgesFor?.(userId);
-    if (!Array.isArray(list)) return [];
-    return list.filter(badge => typeof badge?.badge === "string").map(badge => ({ label: badge.tooltip ?? badge.mod ?? "Badge", url: badge.badge }));
+    const external = Array.isArray(list)
+        ? list.filter(badge => typeof badge?.badge === "string").map(badge => ({ label: badge.tooltip ?? badge.mod ?? "Badge", url: badge.badge }))
+        : [];
+    return [...distra, ...external];
 }
 
 function fakeBadges(userId: string): ChatBadge[] {
