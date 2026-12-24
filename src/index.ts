@@ -8,6 +8,7 @@ import { installErrorGuard } from "@/core/errorGuard";
 import { isForeignLoader, isSafeMode, loader } from "@/core/loader";
 import * as ota from "@/core/ota";
 import { initSettings, loaderConfig, settings } from "@/core/settings";
+import { initDistraBadges } from "@/lib/badges";
 import { patchCommands, registerCommand } from "@/lib/commands";
 import { initIconPack } from "@/lib/iconpacks";
 import * as themes from "@/lib/themes";
@@ -83,6 +84,7 @@ export async function init() {
         patchSettings();
     });
     await step("commands", patchCommands);
+    await step("distra badges", initDistraBadges);
     await step("icon pack", initIconPack);
     await step("themes", themes.initThemes);
     await step("chat bar", installChatBar);
