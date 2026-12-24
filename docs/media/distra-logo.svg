@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <!-- Left wing -->
+  <path d="M52 96L24 78C15 72 10 62 8 50L6 33L33 51C36 53 38 56 39 60L52 96Z" fill="#f4f4f6" fill-opacity="0.95"/>
+  <path d="M57 106L29 92C23 89 19 84 17 78L49 97L57 106Z" fill="#cbd5e1" fill-opacity="0.95"/>
+  <!-- Right wing -->
+  <path d="M76 96L104 78C113 72 118 62 120 50L122 33L95 51C92 53 90 56 89 60L76 96Z" fill="#f4f4f6" fill-opacity="0.95"/>
+  <path d="M71 106L99 92C105 89 109 84 111 78L79 97L71 106Z" fill="#cbd5e1" fill-opacity="0.95"/>
+  <!-- Center faceted gem -->
+  <polygon points="64,22 87,60 64,106 41,60" fill="#7c3aed"/>
+  <polygon points="64,22 64,106 41,60" fill="#8b5cf6"/>
+  <polygon points="64,22 75,60 64,75 53,60" fill="#c4b5fd"/>
+  <polygon points="64,75 75,60 64,106" fill="#5b21b6"/>
+</svg>
